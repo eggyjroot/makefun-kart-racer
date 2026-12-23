@@ -14,14 +14,26 @@ vivid clearcoat paint, orange elevated stunt ribbons with blue supports
 ringing and paralleling the circuit, a loop-the-loop, a spiral stunt
 tower, orange/blue kerbs and four working launcher boost gates.
 
+Cross-Cup world-shift (big-leap round, external references widened —
+Mario Kart World charge-jump/rail + dynamic weather/day-night, Sonic
+CrossWorlds lap-2 portal + transformed lap-3, Hot Wheels Unleashed 2
+jump/lateral-dash; all original, no copied names/assets): lap 1 home
+circuit, the leader picks the left/right warp gate at the start line,
+lap 2 races a different biome+weather (Volcano Sunset embers or Neon
+Lagoon Rain — wet reflective asphalt, slick grip, faster drift charge),
+lap 3 returns to the transformed Golden Summit Final with fireworks.
+Charge jump (hold SHIFT straight, release), rail grind on orange stunt
+rails (sparks charge turbo), lateral dash Q/E that shoves rivals,
+rewind T (rivals keep racing), and a named rival who hunts the player.
+
 Gameplay: 12 karts, 3 laps, 8-track Garuda Cup with championship points,
 drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
 hazards, surface sectors, coins, and 9 items with a spinning roulette —
 mushroom, gold boost, shell, triple shells, banana, bomb, shield, star,
 lightning. HUD shows position, lap, best lap, gaps, item, speed, standings
-and a sector minimap; 322 lines of live commentary.
+and a sector minimap; 334 lines of live commentary.
 
-Controls: arrows/WASD drive, SHIFT drift (in air: trick), SPACE item,
+Controls: arrows/WASD drive, SHIFT drift (in air: trick; hold straight: charge jump), Q/E lateral dash, T rewind, SPACE item,
 C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
 F AI difficulty, R reset, 1-8 track, ENTER next track after finishing.
 Smoothness pass: frame-rate-independent exponential damping and cubic

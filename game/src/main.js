@@ -9,7 +9,16 @@ import {COMMENTARY} from './narration.js';
      grandstand penonton, balon, gunung berlapis, awan puff
    - fitur terlihat+berfungsi: item roulette, boost pad, shield ring, drift
      mini-turbo 3 tier, slipstream streak, hazard slime/pasir, minimap live,
-     posisi/lap, rival AI 11, 3 mode kamera, komentar ratusan baris. */
+     posisi/lap, rival AI 11, 3 mode kamera,    komentar ratusan baris.
+   TEMUAN BESAR CROSS-CUP (referensi eksternal diperluas: Mario Kart World
+   charge-jump/rail/wall + cuaca & siang-malam dinamis, Sonic CrossWorlds
+   portal antar-dunia lap-2 + lap-3 berubah, Hot Wheels Unleashed 2 jump/
+   lateral-dash — semua diterapkan ORISINAL, tanpa nama/aset jiplakan):
+   lap-1 kandang, pemimpin memilih gerbang warp kiri/kanan di garis start
+   -> lap-2 biome+cuaca lain (Volcano Sunset / Neon Lagoon Rain licin),
+   lap-3 pulang ke Golden Summit Final yang berubah + kembang api.
+   Charge jump (tahan SHIFT lurus), rail grind rel stunt oranye, lateral
+   dash Q/E menyenggol rival, rewind T, rival bernama mengejar. */
 const cv=document.getElementById('gl'),gl=cv.getContext('webgl',{antialias:true});
 const $=id=>document.getElementById(id);
 const TRACKS=[
@@ -22,6 +31,14 @@ const TRACKS=[
  {name:'Bamboo Grove',sky:[.62,.88,.78],grass:[.10,.48,.22],accent:[.15,.80,.35],pts:[[0,-155],[70,-110],[125,-120],[100,-40],[150,30],[85,90],[95,150],[15,110],[-60,155],[-130,80],[-85,0],[-145,-70],[-70,-125]]},
  {name:'Garuda Summit Final',sky:[.42,.62,.98],grass:[.16,.42,.30],accent:[1,.82,.12],pts:[[0,-165],[90,-135],[70,-60],[145,-5],[95,65],[140,145],[35,110],[-30,160],[-125,105],[-85,25],[-150,-50],[-90,-130]]}];
 let trackIdx=0;
+/* CROSS-CUP WORLD-SHIFT: biome+cuaca berganti antar-lap lewat gerbang warp */
+let phase=0,biome=null,weather='clear',warpFlash=0,dashReq=0,rewindReq=false,prevShift=false,history=[];
+const BIOMES={volcano:{name:'VOLCANO SUNSET',sky:[.90,.42,.22],grass:[.44,.34,.13],accent:[1,.42,.05],grade:[1.07,.88,.70],wet:.12},
+ neon:{name:'NEON LAGOON RAIN',sky:[.05,.08,.34],grass:[.05,.27,.29],accent:[.10,.90,1],grade:[.60,.80,1.28],wet:1},
+ golden:{name:'GOLDEN SUMMIT FINAL',sky:[.94,.64,.34],grass:[.30,.47,.16],accent:[1,.78,.10],grade:[1.08,.96,.80],wet:.22}};
+function curT(){const b=TRACKS[trackIdx];return biome?{...b,...biome}:b}
+function setPhase(ph){phase=ph;biome=ph===1?BIOMES.volcano:ph===2?BIOMES.neon:ph===3?BIOMES.golden:null;
+ weather=ph===2?'rain':'clear';staticVerts=null;warpFlash=1;}
 const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
  mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
@@ -73,7 +90,7 @@ void main(){vec3 wp=p;float gust=.65+.35*sin(time*.37+p.x*.012+p.z*.009)
    normal detail multi-oktaf, shadow PCF 2048, split-toning + ACES filmic.
    Angin vertex: daun/kain/awan/air hidup bergerak. */
 const fs=`precision highp float;varying vec3 vc,vn,vw;varying float vm;varying vec4 vls;
-uniform vec3 cam,sky;uniform float time,useShadow;uniform vec2 res;
+uniform vec3 cam,sky,grade;uniform float time,useShadow,wetAmt;uniform vec2 res;
 uniform sampler2D shadowMap,tA,tAN,tG,tGN,tR,tRN,tW,tWN,tS,tSN;
 uniform float texReady;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
@@ -124,7 +141,7 @@ void main(){vec3 N0=normalize(vn);gTexAmt=0.;gTexN=vec3(0.,0.,1.);gTexRough=.8;g
    float crack=smoothstep(.02,.0,abs(fbm(q*1.15)-.5));base*=1.-crack*.16;
    base=mix(base,vec3(.16,.15,.17),smoothstep(.62,.85,fbm(q*.55+7.))*.45);
    base*=0.92+0.16*fbm(q*9.);rough=.82+.16*fbm(q*2.2);
-   float wet=smoothstep(.60,.86,fbm(q*.34+4.7)); /* basah: gelap+halus+reflektif */
+   float wet=max(smoothstep(.60,.86,fbm(q*.34+4.7)),wetAmt*.92); /* hujan: aspal basah penuh */ /* basah: gelap+halus+reflektif */
    base*=1.-wet*.22;rough=mix(rough,.44,wet*.8);envAmt=mix(envAmt,.72,wet);coat=wet*.30;coatRough=.20;}
  else if(vm<2.5){rough=.96;envAmt=.08;nAmp=.7;nScale=4.5;           /* rumput PBR nyata CC0 */
    {vec4 tx=triTex(tG,tGN,.075);base=mix(base,tx.rgb*vec3(.52,1.12,.42)*1.18,texReady);rough=mix(rough,gTexRough,texReady);ao=mix(ao,gTexAO,texReady);}
@@ -268,6 +285,7 @@ void main(){vec3 N0=normalize(vn);gTexAmt=0.;gTexN=vec3(0.,0.,1.);gTexRough=.8;g
   vec3 haze=mix(sky,vec3(1.,.97,.92),.28);
   col=mix(col,pow(haze,vec3(2.2))*1.6,clamp(fog,0.,.92));}
  /* ACES tonemap + gamma + saturasi + vignette sinematik */
+ col*=grade; /* color script biome: sunset/neon/golden */
  col*=1.04; /* exposure filmic */
  float lum0=dot(col,vec3(.299,.587,.114));
  col+=mix(vec3(.012,.02,.045),vec3(.05,.032,.008),smoothstep(.05,.9,lum0)); /* split-tone */
@@ -287,7 +305,7 @@ const buf=gl.createBuffer(),bufStatic=gl.createBuffer(),loc={p:gl.getAttribLocat
  c:gl.getAttribLocation(prog,'c'),mt:gl.getAttribLocation(prog,'mt'),
  m:gl.getUniformLocation(prog,'m'),lm:gl.getUniformLocation(prog,'lm'),
  cam:gl.getUniformLocation(prog,'cam'),sky:gl.getUniformLocation(prog,'sky'),
- time:gl.getUniformLocation(prog,'time'),res:gl.getUniformLocation(prog,'res'),vtime:null,
+ time:gl.getUniformLocation(prog,'time'),res:gl.getUniformLocation(prog,'res'),grade:gl.getUniformLocation(prog,'grade'),wetAmt:gl.getUniformLocation(prog,'wetAmt'),vtime:null,
  shadowMap:gl.getUniformLocation(prog,'shadowMap'),
  useShadow:gl.getUniformLocation(prog,'useShadow'),texReady:gl.getUniformLocation(prog,'texReady')};
 for(const n of['tA','tAN','tG','tGN','tR','tRN','tW','tWN','tS','tSN'])loc[n]=gl.getUniformLocation(prog,n);
@@ -579,12 +597,12 @@ let cupPts=new Array(12).fill(0),bestLap=0,lapStart=0,lastLapT=0,sectorT=[0,0,0]
 let ramps=[],bombs=[],audioCtx=null;
 const SHOT=+new URLSearchParams(location.search).get('shot')||0;
 function reset(){staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shells=[];bananas=[];pads=[];puddles=[];parts=[];
- state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];
+ state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];phase=0;biome=null;weather='clear';history=[];dashReq=0;rewindReq=false;
  ramps=[.16,.36,.58,.79].map(f=>({s:f*trackLen,lat:0}));
  for(let i=0;i<12;i++){const row=Math.floor(i/2),col=i%2;
   racers.push({idx:i,name:NAMES[i],col:COLS[i],skin:SKIN[i%4],s:-row*9-6,lat:col?3.4:-3.4,speed:0,
    skill:.90+rnd()*.14,spin:0,shield:0,lap:1,total:-row*9-6,drift:0,boost:0,item:null,coins:0,
-   wheel:rnd()*6,steerVis:0,roll:0,pitch:0,bob:rnd()*6,prevSpeed:0,latVel:0,yawVis:0,susp:0,suspV:0,accelS:0,spinAng:0,trickT:0,headYaw:0,leanS:0,slime:0,star:0,rollT:0,pending:null,triple:0,air:0,airY:0,trick:0,gold:0,shrink:0,prevLap:1,gateCd:0});}
+   wheel:rnd()*6,steerVis:0,roll:0,pitch:0,bob:rnd()*6,prevSpeed:0,latVel:0,yawVis:0,susp:0,suspV:0,accelS:0,spinAng:0,trickT:0,headYaw:0,leanS:0,slime:0,star:0,rollT:0,pending:null,triple:0,air:0,airY:0,trick:0,gold:0,shrink:0,prevLap:1,gateCd:0,charge:0,grind:0,dashCd:0});}
  for(let i=0;i<90;i++)coins.push({s:i/90*trackLen,lat:Math.sin(i*2.7)*4.2,taken:false});
  for(let i=0;i<28;i++)boxes.push({s:(i+.5)/28*trackLen,lat:(i%3-1)*4,taken:0});
  for(let i=0;i<14;i++)pads.push({s:(i+.28)/14*trackLen,lat:(i%3-1)*3.6});
@@ -603,6 +621,9 @@ const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
  if(e.key.toLowerCase()==='c'){camMode=(camMode+1)%4;
   showBadge(['CAMERA: CHASE','CAMERA: HERO DRIVER','CAMERA: COCKPIT','CAMERA: TV'][camMode])}
  if(e.key.toLowerCase()==='r'){const p=racers[0];p.lat=0;p.speed=Math.min(p.speed,12)}
+ if(e.key.toLowerCase()==='q')dashReq=-1;
+ if(e.key.toLowerCase()==='e')dashReq=1;
+ if(e.key.toLowerCase()==='t')rewindReq=true;
  if([' ','arrowup','arrowdown'].includes(e.key.toLowerCase()))e.preventDefault();});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const ITEMS=['MUSHROOM','GOLD','SHELL','TRIPLE','BANANA','BOMB','SHIELD','STAR','LIGHTNING'];
@@ -663,6 +684,7 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
   const sec=sector(r.s),off=Math.abs(r.lat)>7.4;
   const surfTop=sec===3?24:sec===5?26:31;              // pasir/tanah lebih lambat
   let top=((off?17:surfTop)*r.skill*(i===0?1:[.92,1,1.07][diff-1])+(r.boost>0?14:0)+(r.coins>10?2:0))*(r.shrink>0?.62:1);
+  if(r.idx===1&&r.total<p.total)top*=1.045; /* RIVAL Sinta mengejar khusus pemain */
   const aheadR=racers.find(o=>o!==r&&o.total>r.total&&o.total-r.total<15&&Math.abs(o.lat-r.lat)<2.2);
   if(aheadR){top+=4.5;if(i===0&&!slipOn){slipOn=true;showBadge('💨 SLIPSTREAM!')}
    if(i===0){const a=at(r.s,r.lat);burst(a.x,a.y+1,a.z,[.75,.95,1],2,2,1,.35,.3)}}
@@ -678,12 +700,31 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    const steer=(left?-1:0)+(right?1:0);
    r.steerVis=damp(r.steerVis,steer,steer?8.5:11,dt); /* setir luwes */
    const latTarget=r.steerVis*(drift?13.5:9.5)*clamp(Math.abs(r.speed)/18,0,1.2);
-   r.latVel=damp(r.latVel,latTarget,drift?4.6:6.8,dt); /* lateral spring */
+   r.latVel=damp(r.latVel,latTarget,(drift?4.6:6.8)*(weather==='rain'?.68:1),dt); /* hujan licin: grip turun */
    r.lat+=r.latVel*dt;
-   if(drift&&steer!==0&&r.speed>16)r.drift=Math.min(1,r.drift+dt/1.5*(1.18-r.drift*.55));
+   if(drift&&steer!==0&&r.speed>16)r.drift=Math.min(1,r.drift+dt/1.5*(1.18-r.drift*.55)*(weather==='rain'?1.4:1)); /* hujan: drift charge lebih cepat */
    else{if(r.drift>.33){r.boost=Math.max(r.boost,r.drift>.85?1.8:r.drift>.6?1.15:.65);
       showBadge(r.drift>.85?'🟣 ULTRA MINI-TURBO!':r.drift>.6?'🟠 SUPER MINI-TURBO!':'🔵 MINI-TURBO!');
       say('Drift turbo released!')}r.drift=0}
+   /* CHARGE JUMP: tahan SHIFT saat lurus, lepas = lompat ke rel/shortcut */
+   if(drift&&steer===0&&r.speed>14&&r.air<=0)r.charge=Math.min(1,r.charge+dt/.85);
+   if(prevShift&&!drift){if(r.charge>.35&&r.air<=0){r.air=.72;r.trick=0;
+      showBadge('🦘 CHARGE JUMP!');say('Charge jump — land on the orange rail to grind!');beep(860,.14)}r.charge=0}
+   prevShift=drift;
+   /* LATERAL DASH Q/E: senggol rival di samping */
+   if(r.dashCd>0)r.dashCd-=dt;
+   if(dashReq&&r.dashCd<=0){r.latVel+=dashReq*17;r.dashCd=2.4;
+    const a=at(r.s,r.lat);burst(a.x,a.y+.8,a.z,[1,.6,.1],14,8,5,.55,.32);
+    for(const o of racers)if(o!==r&&Math.abs(o.total-r.total)<6&&Math.sign(o.lat-r.lat)===dashReq&&Math.abs(o.lat-r.lat)<5){
+     o.latVel+=dashReq*11;if(o.shield<=0&&o.star<=0)o.spin=Math.max(o.spin,.8);say('LATERAL DASH shoves '+o.name+'!')}
+    showBadge('💥 LATERAL DASH!');beep(520,.16)}
+   dashReq=0;
+   /* REWIND T: mundur 2,5 dtk, rival tetap jalan */
+   history.push({s:r.s,lat:r.lat,total:r.total,speed:r.speed,t:raceT});
+   while(history.length&&history[0].t<raceT-4)history.shift();
+   if(rewindReq){rewindReq=false;const h=[...history].reverse().find(x=>x.t<=raceT-2.5);
+    if(h){r.s=h.s;r.lat=h.lat;r.total=h.total;r.speed=Math.max(h.speed,10);r.spin=0;
+     showBadge('⏪ REWIND!');say('Rewind — rivals kept racing!');beep(340,.22)}}
    if(keys[' ']){useItem(r);keys[' ']=false}
   }else{const rubber=1+clamp((p.total-r.total)/900,-.06,.09);
    r.speed=damp(r.speed,top*rubber,.85,dt);
@@ -694,6 +735,17 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    r.drift=(Math.abs(r.steerVis)>.55&&r.speed>20)?Math.min(1,r.drift+dt/1.6*(1.15-r.drift*.5)):damp(r.drift,0,7,dt);
    if(!r.item&&Math.random()<dt*.06)giveItem(r,pos);
    if(r.item&&Math.random()<dt*.13)useItem(r);}
+  /* RAIL GRIND: mendarat di rel stunt oranye = meluncur + sparks + turbo */
+  {const fr=(((r.s%trackLen)+trackLen)%trackLen)/trackLen;
+   const onRail=[[.08,.22],[.42,.56],[.72,.86]].some(([a,b])=>fr>a&&fr<b);
+   if(onRail&&Math.abs(r.lat)>7.5&&(r.air>0||r.grind>0)){
+    if(r.grind<=0&&i===0){showBadge('🛤 RAIL GRIND!');say('Rail grind — sparks charge the turbo!');beep(1420,.18)}
+    r.grind=.35;r.air=Math.max(r.air,.22);r.airY=damp(r.airY||0,1.55,11,dt);
+    r.lat=damp(r.lat,Math.sign(r.lat)*8.7,12,dt);r.latVel=damp(r.latVel,0,10,dt);
+    r.drift=Math.min(1,r.drift+dt*.85);r.speed=damp(r.speed,Math.max(r.speed,33),2.2,dt);
+    const a=at(r.s,r.lat);burst(a.x,a.y+.35,a.z,[1,.75,.2],3,6,4,.45,.24);
+   }else if(r.grind>0){r.grind-=dt;if(r.grind<=0&&r.drift>.33){r.boost=Math.max(r.boost,1.5);r.drift=0;
+     if(i===0)showBadge('🛤 GRIND TURBO!')}}}
   r.lat=clamp(r.lat,-11.5,11.5);
   const near=(o,d,w=2.6)=>Math.abs(((o.s-r.s)%trackLen+trackLen*1.5)%trackLen-trackLen/2)<d&&Math.abs(o.lat-r.lat)<w;
   for(const pd of pads)if(near(pd,3.2)&&r.boost<1){r.boost=1;
@@ -725,7 +777,14 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
   r.lap=Math.min(3,Math.floor(Math.max(0,r.total)/trackLen)+1);
   if(i===0&&r.lap>r.prevLap){r.prevLap=r.lap;lastLapT=raceT-lapStart;lapStart=raceT;
    if(!bestLap||lastLapT<bestLap)bestLap=lastLapT;
-   showBadge('⏱ LAP '+fmt(lastLapT)+' · BEST '+fmt(bestLap));beep(1040,.15)}
+   if(r.lap===2){setPhase(r.lat<0?1:2); /* gerbang warp: kiri volcano, kanan neon rain */
+    showBadge('🌀 WARP! '+biome.name);say('WARP GATE — lap 2 in '+biome.name+(weather==='rain'?'! Rain: slick, drift charges faster!':'! Ember sunset!'));
+    const a=at(r.s,r.lat);burst(a.x,a.y+2,a.z,biome.accent,42,13,11,1,.42);beep(660,.3)}
+   else if(r.lap===3){setPhase(3);
+    showBadge('🏁 FINAL LAP — GOLDEN SUMMIT!');say('Home again, transformed: GOLDEN SUMMIT FINAL, fireworks up!');
+    const a=at(r.s,r.lat);for(const c of COLS)burst(a.x,a.y+7,a.z,c,16,12,10,1.2,.36);beep(1180,.35)}
+   else showBadge('⏱ LAP '+fmt(lastLapT)+' · BEST '+fmt(bestLap));
+   $('cup').textContent=`GARUDA CROSS-CUP · ${biome?biome.name:TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;beep(1040,.15)}
   for(const c of coins)if(!c.taken&&near(c,2.4,2.1)){c.taken=true;r.coins++;
    if(i===0){showBadge('🪙 COIN '+r.coins+'/20');say(`Coin ${r.coins} — top speed rising!`)}}
   for(const b of boxes)if(b.taken<=0&&near(b,2.7,2.5)&&!r.item){b.taken=5;giveItem(r,pos);
@@ -1089,7 +1148,7 @@ function drawStunt(){
    k%2?YL:[.95,.16,.10],12,0,0,k%2?.5:-.5);
   for(let k=0;k<5;k++)sph(F,-5.2+k*2.6,9.9,.4,.5,[1,.55,.08],12);}}
 
-function drawWorld(){const T=TRACKS[trackIdx];seed=100+trackIdx*77;
+function drawWorld(){const T=curT();seed=100+trackIdx*77;
  /* langit: dome gradient + matahari */
  for(let i=0;i<10;i++){const y0=-30+i*34;
   cyl(ID,0,y0+17,0,540,34,T.sky,15,24,'y');}
@@ -1226,7 +1285,7 @@ function drawWorld(){const T=TRACKS[trackIdx];seed=100+trackIdx*77;
   const hx=Math.cos(a)*r,hz=Math.sin(a)*r;
   const hy=-2.7+Math.pow(Math.max(0,(r-185)/90),1.6)*16;
   if(i%3)roundTree(hx,hy-1,hz,1+rnd()*1.1);else pine(hx,hy-1,hz,1+rnd());}
- drawStunt();drawAuthoredDetail(T);
+ drawStunt();drawRails();drawAuthoredDetail(T);
  /* boost pads + slime hazard + item boxes + koin */
  for(const pd of pads){if(sector(pd.s)===6)continue;const a=at(pd.s,pd.lat),F=frame(a.x,a.y+.07,a.z,a.ang);
   box(F,0,0,0,4.6,.14,5.4,[.12,.85,.30],12);
@@ -1238,7 +1297,7 @@ function drawWorld(){const T=TRACKS[trackIdx];seed=100+trackIdx*77;
 }
 function drawSkyLife(){
  /* dunia hidup beranimasi: awan melayang, burung, bendera, penonton, balon */
- {const T=TRACKS[trackIdx];seed=555+trackIdx*31;
+ {const T=curT();seed=555+trackIdx*31;
   for(let i=0;i<28;i++){const a=rnd()*6.283,r=120+rnd()*300;
    cloud(Math.cos(a)*r+Math.sin(now*.05+i)*14,30+rnd()*34,Math.sin(a)*r,1.5+rnd()*2.0);}
   for(let i=0;i<9;i++){const bx=Math.sin(now*.11+i*2.4)*190,bz=Math.cos(now*.09+i*1.7)*190,
@@ -1307,7 +1366,7 @@ function drawAlive(){const p=racers[0];
  for(let i=0;i<130;i++){const ds=-34+i*1.35,side=i%2?1:-1;
   const a=at(p.s+ds,side*(9.6+((i*37)%40)/9));
   const sway=softNoise(now*2.1,i*1.37)*.38,h=.75+((i*53)%10)/11;
-  cone(ID,a.x+sway*h*.55,a.y-.1,a.z+sway*.18,.30+((i*29)%10)/30,h,shade(TRACKS[trackIdx].grass,1.3+((i*41)%10)/16),10,8); /* rumput membungkuk angin */
+  cone(ID,a.x+sway*h*.55,a.y-.1,a.z+sway*.18,.30+((i*29)%10)/30,h,shade(curT().grass,1.3+((i*41)%10)/16),10,8); /* rumput membungkuk angin */
   if(i%3===0){cyl(ID,a.x,a.y+.5,a.z,.06,1.0,[.14,.5,.2],10,5);
    sph(ID,a.x+sway,a.y+1.08,a.z,.27,[[1,.38,.58],[1,.85,.2],[1,1,1],[.78,.45,1],[1,.55,.15]][i%5],12,.8);}}
  /* kupu-kupu beterbangan sekitar track */
@@ -1346,7 +1405,39 @@ function drawAlive(){const p=racers[0];
   tri(F,[0,.5,0],[w1,-.02,.95],[w1*.7,.44,.95],COLS[i%12],12);
   tri(F,[w1*.7,.44,.95],[w1,-.02,.95],[w2,.10,1.85],[1,1,1],12);}
 }
+function drawRails(){
+ /* REL GRIND stunt oranye berpenyangga biru, 3 segmen dua sisi */
+ for(const[fa,fb]of[[.08,.22],[.42,.56],[.72,.86]])for(const sd of[-1,1])
+  for(let d=fa*trackLen;d<fb*trackLen;d+=3.1){const a=at(d+1.55,sd*8.7);
+   const F=frame(a.x,a.y+1.32,a.z,a.ang);
+   cyl(F,0,0,0,.17,3.25,[1,.48,.06],12,10,'z');
+   cyl(F,0,-.34,0,.11,3.25,[.10,.42,.95],9,8,'z');
+   if(Math.round(d/3.1)%4===0)cyl(ID,a.x,a.y+.6,a.z,.14,1.25,[.12,.35,.85],9,8);}
+}
 function drawDynamicRest(){
+ /* GERBANG WARP kembar di garis start: kiri VOLCANO oranye, kanan NEON cyan */
+ for(const[sd,col]of[[-1,[1,.45,.06]],[1,[.10,.85,1]]]){
+  const a=at(0,sd*4.4),F=frame(a.x,a.y+5.4,a.z,a.ang);
+  torus(F,0,0,0,4.6,.42,col,12);
+  torus(F,0,0,0,3.7,.20,[1,1,1],12,now*.8);
+  for(let i=0;i<10;i++){const t=now*2.2+i/10*6.2832;
+   sph(F,Math.cos(t)*4.6,Math.sin(t)*4.6,0,.34,col,12);}
+  cyl(ID,a.x,a.y+1.1,a.z,.30,2.2,[.24,.27,.38],16,10);
+  sph(ID,a.x,a.y+10.6+Math.sin(now*3+sd)*.3,a.z,.55,col,12);}
+ /* cuaca biome: hujan neon / bara volcano / kembang api golden */
+ {const p=racers[0];
+  if(weather==='rain')for(let i=0;i<200;i++){const ds=((i*37)%90)-30,lt=((i*53)%25)-12;
+   const a=at(p.s+ds,lt),fall=((now*1.9+i*.31)%1);
+   tri(ID,[a.x-.05,a.y+11-fall*11,a.z],[a.x+.05,a.y+11-fall*11,a.z],[a.x+.28,a.y+9.8-fall*11,a.z],[.65,.88,1],12);}
+  if(phase===1)for(let i=0;i<70;i++){const a=at(p.s-25+((i*41)%110),((i*29)%23)-11);
+   const rise=((now*.22+i*.17)%1);
+   sph(ID,a.x+Math.sin(now*2+i)*1.6,a.y+.5+rise*8,a.z,.20,[1,.55,.12],12,.7);}
+  if(phase===3)for(let k=0;k<4;k++){const a=at(p.s+18+k*36,(k%2?26:-26));
+   const t=((now*.5+k*.27)%1),R=2+easeOut(t)*9;
+   for(let i=0;i<16;i++){const an=i/16*6.2832;
+    sph(ID,a.x+Math.cos(an)*R,a.y+24+Math.sin(an)*R*.72-t*3.5,a.z,.34,COLS[(i+k*3)%12],12);}}
+  if(phase===2)for(let i=0;i<44;i++){const a=at(p.s-30+i*3.4,i%2?9.9:-9.9);
+   sph(ID,a.x,a.y+.55+Math.sin(now*5+i)*.14,a.z,.30,i%2?[.1,.9,1]:[1,.25,.85],12);}}
  for(const rp of ramps){const a=at(rp.s,rp.lat),F=frame(a.x,a.y,a.z,a.ang);
   box(F,0,.55,-1.6,9.5,.28,4.6,[.16,.20,.34],9,0,0,.30);
   box(F,0,.78,-1.6,9.5,.14,4.6,[1,.72,.10],12,0,0,.30);
@@ -1588,24 +1679,24 @@ function drawKart(r){const a=at(r.s,r.lat);
 function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
  const P=racers[0];
  const place=(r,ds,lat,sp)=>{r.s=P.s+ds;r.total=P.total+ds;r.lat=lat;r.speed=sp};
- if(SHOT===1){camMode=1;P.s=trackLen*.12;P.total=P.s+trackLen;P.lat=-2;P.speed=27;P.item='SHELL';P.coins=7;P.lap=2;
+ if(SHOT===1){setPhase(1);camMode=1;P.s=36;P.total=P.s+trackLen;P.lat=-2;P.speed=27;P.item='SHELL';P.coins=7;P.lap=2;
   racers.forEach((r,i)=>{if(i)place(r,i===1?24:i===2?34:-9-i*5.2,[0,-4.2,3.6,-5,5,-2.5,2.5,-5.2,5.2,-3,3][i],26)});
   P.pending='TRIPLE';P.rollT=.8;P.triple=2;P.steerVis=.38;P.yawVis=-.09;P.roll=-.16;P.latVel=3.4;P.headYaw=.18;cupPts[0]=27;bestLap=64.32;
-  say('Item roulette spinning — triple shells orbiting, cup points live!');
-  showBadge('🎰 ITEM ROULETTE…');}
- if(SHOT===2){P.s=trackLen*.30;P.total=P.s+trackLen;P.lat=1.5;P.speed=34;P.drift=.92;
-  P.boost=.8;P.item='MUSHROOM';P.coins=12;P.lap=2;
+  say('WARPED to VOLCANO SUNSET — item roulette, triple shells orbiting!');
+  showBadge('🌀 WARP! VOLCANO SUNSET · 🎰 ROULETTE');}
+ if(SHOT===2){setPhase(2);camMode=1;P.s=trackLen*.47;P.total=P.s+trackLen;P.lat=8.7;P.grind=9;P.airY=1.55;P.speed=34;P.drift=.92;
+  P.boost=.25;P.item='MUSHROOM';P.coins=12;P.lap=2;
   racers.forEach((r,i)=>{if(i)place(r,i===1?9:i<=4?13+i*4:-4-i*3.8,i===1?1.6:(i%3-1)*4,29)});
-  pads[0].s=P.s+16;pads[0].lat=1.5;slipOn=true;P.air=.62;P.airY=2.35;P.trick=1;P.trickT=.16;P.steerVis=-.82;P.yawVis=.18;P.roll=.30;P.latVel=-6.5;P.headYaw=-.34;P.gold=5;ramps[0].s=P.s-7;ramps[0].lat=1.5;bestLap=64.32;
-  say('Air trick over the ramp — GOLD boost, slipstream, boost pad ahead!');
-  showBadge('🤸 TRICK + 🌟 GOLD + 💨 SLIPSTREAM');}
- if(SHOT===3){camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=29;P.shield=6;
+  pads[0].s=P.s+16;pads[0].lat=1.5;slipOn=true;P.air=.62;P.airY=1.55;P.trick=0;P.trickT=0;P.steerVis=-.45;P.yawVis=.10;P.roll=-.30;P.latVel=-6.5;P.headYaw=-.34;P.gold=5;ramps[0].s=P.s-7;ramps[0].lat=1.5;bestLap=64.32;
+  say('NEON LAGOON RAIN — rail grind sparks, slick drift, GOLD boost!');
+  showBadge('🛤 RAIL GRIND + 🌧 NEON RAIN + 🌟 GOLD');}
+ if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=29;P.shield=6;
   P.item='SHIELD';P.coins=15;P.lap=3;P.steerVis=-.30;P.yawVis=.07;P.roll=.12;
   racers.forEach((r,i)=>{if(i)place(r,i<=3?18+i*6:-4-i*3.6,(i%3-1)*4.4,27)});
   shells.push({s:P.s+5,lat:-4.6,speed:40,owner:racers[3],spin:1});P.triple=3;
   bananas.push({s:P.s-4.5,lat:5.0});puddles[0].s=P.s-8;puddles[0].lat=-3.2;bombs.push({s:P.s+12,lat:5.6,t:9,owner:racers[2]});bestLap=63.87;
-  say('Triple shells orbiting — bomb ahead, shield up, hazards everywhere!');
-  showBadge('🐚🐚🐚 TRIPLE + 💣 BOMB AHEAD');}
+  say('GOLDEN SUMMIT FINAL — transformed home track, fireworks, bomb ahead!');
+  showBadge('🏁 GOLDEN FINAL · 🐚🐚🐚 TRIPLE + 💣');}
  if(SHOT===4){camMode=1;P.s=trackLen*.80;P.total=P.s+trackLen*2;P.lat=0;P.speed=36;
   P.boost=1.2;P.star=2;P.item='STAR';P.coins=18;P.lap=3;P.steerVis=.22;P.yawVis=-.05;P.roll=-.09;
   racers.forEach((r,i)=>{if(i)place(r,-6-i*4.5,(i%3-1)*4.2,28)});
@@ -1631,7 +1722,7 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
  $('itemName').textContent=P.rollT>0?'🎰 ???':P.item?ITEMICON[P.item]+' '+P.item:P.triple>0?'🐚×'+P.triple:'—';
  $('coins').textContent='🪙 '+P.coins;$('cam').textContent=['📷 CHASE','📷 HERO','📷 COCKPIT','📷 TV'][camMode];
  $('split').innerHTML=`⏱ BEST ${bestLap?fmt(bestLap):'--:--'}<br>▲ GAP 0.8s · ▼ 1.4s`;
- $('cup').textContent=`GARUDA CUP · ${TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;
+ $('cup').textContent=`GARUDA CROSS-CUP · ${biome?biome.name:TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;
  $('boostfill').style.width=`${Math.round((P.boost>0?1:P.drift)*100)}%`;
  $('driftlabel').textContent=P.shield>0?'🛡 SHIELD ACTIVE':P.boost>0?'🚀 BOOST!':'DRIFT BOOST';
  drawMap();drawStand();badgeT=99;$('badge').style.opacity=1;
@@ -1640,7 +1731,7 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
 /* ---- render + kamera dinamis ---- */
 let staticVerts=null;
 let camPos=[0,14,-30],camLook=[0,2,0],fovS=1.05,shakeS=0;
-function render(dt=.016){const T=TRACKS[trackIdx],p=racers[0],a=at(p.s,p.lat);
+function render(dt=.016){const T=curT(),p=racers[0],a=at(p.s,p.lat);
  const behind=at(p.s-12,p.lat*.55+2.9);
  let eye,target;
  if(camMode===1){const front=at(p.s+11.2,p.lat+5.4);
@@ -1701,7 +1792,7 @@ function render(dt=.016){const T=TRACKS[trackIdx],p=racers[0],a=at(p.s,p.lat);
  gl.uniformMatrix4fv(loc.m,false,m);
  gl.uniformMatrix4fv(loc.lm,false,mulM(biasM,lightM));
  gl.uniform3f(loc.cam,...eyeS);gl.uniform3f(loc.sky,...T.sky);
- gl.uniform1f(loc.time,now);
+ gl.uniform1f(loc.time,now);gl.uniform3f(loc.grade,...(biome?biome.grade:[1,1,1]));gl.uniform1f(loc.wetAmt,biome?biome.wet:.12);
  gl.uniform2f(loc.res,cv.width,cv.height);
  gl.uniform1f(loc.useShadow,shadowFBO?1:0);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadowTex);
