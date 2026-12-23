@@ -1,5 +1,9 @@
 # Garuda Grand Prix — Kart Racer
 
+[![make.fun](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600)
+![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/eggyjroot/makefun-kart-racer/rank.svg)
+![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/eggyjroot/makefun-kart-racer/reward.svg)
+
 Real WebGL 3D kart racer with studio GLB models: hero + 11 rivals use five
 Kenney Car Kit kart/driver variants (CC0, see `game/assets/CREDITS.txt`),
 wheels spin and front wheels steer; Racing Kit GLB trees, grandstands,
