@@ -140,3 +140,15 @@ drift line, shield wall, block the favourite side, keep distance);
 GARAGE/CUSTOM kart (H opens: 8 paints, low/GT/dragon spoilers, stock/
 gold-ring/neon wheels, flame/bolt decals, underglow, saved to
 localStorage). 412 lines of live commentary.
+
+QC detail pass (smallest minus hunt, zoom 10x every scene): natural fog —
+soft blue-grey shader haze that starts beyond the hero, sits low over the
+ground, rolls in slowly and caps below white-out; solid fog-bank spheres
+removed (no alpha blending made them read as weird blobs), no rain streaks
+during fog, lightning flash softened so the storm frame is not washed pale.
+Shot 2 camera moved inside the rails so foreground bars no longer cover the
+gliding hero; shot 3 staging shifted clear of giant foreground boulders;
+photo-mode frame corners inset clear of HUD panels and text; speed label
+gets a dark pill so it reads on bright backgrounds; standings OUT line
+brighter without strikethrough; controls bar fully readable. Fresh renders
+(no stale cache) 222/248/224/248 KiB, dossier kit rc=0.

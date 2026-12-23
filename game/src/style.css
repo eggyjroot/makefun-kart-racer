@@ -148,3 +148,16 @@ body.photo #controls{bottom:122px}
 #photo .tl,#photo .bl{left:196px}
 #photo .tr,#photo .br{right:196px}
 #stand .out{opacity:.8}
+
+/* QC detail minus kecil ditutup: kontras label speed di latar terang,
+   OUT standings terbaca, corner photo tidak menimpa panel/teks */
+#speed small{display:inline-block;background:rgba(6,22,54,.72);border:1.5px solid rgba(255,216,61,.8);
+ border-radius:999px;padding:2px 10px;color:#fff}
+#speed span{text-shadow:0 2px 0 rgba(0,20,50,.8),0 0 10px rgba(0,20,50,.65)}
+#stand .out{opacity:.95;color:#ffb9a8;font-size:11px;text-decoration:none}
+#photo .corner{width:44px;height:44px;opacity:.9}
+#photo .tl,#photo .bl{left:214px}
+#photo .tr,#photo .br{right:214px}
+#controls{max-width:68%;font-size:11px}
+#garage{bottom:122px}
+body.photo #speed{bottom:118px}
