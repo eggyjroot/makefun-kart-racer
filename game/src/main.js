@@ -34,11 +34,21 @@ let trackIdx=0;
 /* CROSS-CUP WORLD-SHIFT: biome+cuaca berganti antar-lap lewat gerbang warp */
 let phase=0,biome=null,weather='clear',warpFlash=0,dashReq=0,rewindReq=false,prevShift=false,history=[];
 const BIOMES={volcano:{name:'VOLCANO SUNSET',sky:[.90,.42,.22],grass:[.44,.34,.13],accent:[1,.42,.05],grade:[1.07,.88,.70],wet:.12},
- neon:{name:'NEON LAGOON RAIN',sky:[.05,.08,.34],grass:[.05,.27,.29],accent:[.10,.90,1],grade:[.60,.80,1.28],wet:1},
+ neon:{name:'NEON LAGOON RAIN',sky:[.10,.06,.30],grass:[.04,.22,.26],accent:[.10,.90,1],grade:[.72,.78,1.18],wet:1},
  golden:{name:'GOLDEN SUMMIT FINAL',sky:[.94,.64,.34],grass:[.30,.47,.16],accent:[1,.78,.10],grade:[1.08,.96,.80],wet:.22}};
 function curT(){const b=TRACKS[trackIdx];return biome?{...b,...biome}:b}
-function setPhase(ph){phase=ph;biome=ph===1?BIOMES.volcano:ph===2?BIOMES.neon:ph===3?BIOMES.golden:null;
- weather=ph===2?'rain':'clear';staticVerts=null;warpFlash=1;}
+let trackHalf=7.6;
+function setPhase(ph){const oldLen=trackLen;phase=ph;
+ biome=ph===1?BIOMES.volcano:ph===2?BIOMES.neon:ph===3?BIOMES.golden:null;
+ weather=ph===2?'rain':'clear';staticVerts=null;warpFlash=1;
+ /* GEOMETRI TRACK BEDA ANTAR-BIOME (minus jujur ditutup): bentuk spline,
+    elevasi, dan lebar jalan berubah nyata — volcano lebar memanjang,
+    neon sempit memanjang tegak datar laguna, golden summit tinggi. */
+ if(typeof buildTrack==='function'&&oldLen>0){buildTrack();const k=trackLen/oldLen;
+  for(const r of racers)r.s*=k;
+  for(const arr of[coins,boxes,pads,puddles,ramps,rings,shells,bananas,bombs])
+   for(const o of arr)if(o.s!==undefined)o.s*=k;
+  if(featherGate)featherGate.s*=k;}}
 const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
  mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
@@ -103,15 +113,18 @@ float noise3(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
 float fbm(vec2 q){return noise(q)*.55+noise(q*2.13)*.28+noise(q*4.41)*.17;}
 float fbm3(vec3 q){return noise3(q)*.65+noise3(q*2.17)*.35;}
 vec3 envCol(vec3 d,vec3 L){float h=clamp(d.y,-1.,1.);
- vec3 zen=sky*vec3(.10,.36,1.28),hor=mix(sky,vec3(1.,.96,.88),.12);
+ float skyLum=dot(sky,vec3(.299,.587,.114));
+ float dusk=1.-smoothstep(.10,.30,skyLum); /* langit neon dusk, bukan biru siang */
+ vec3 zen=mix(sky*vec3(.10,.36,1.28),vec3(.03,.03,.20),dusk);
+ vec3 hor=mix(mix(sky,vec3(1.,.96,.88),.12),vec3(.48,.14,.52),dusk);
  vec3 gnd=vec3(.30,.42,.22);
  vec3 c=h>0.?mix(hor,zen,pow(h,.55)):mix(hor,gnd,pow(-h,.6));
- float s=max(dot(d,L),0.);c+=vec3(1.,.82,.55)*(pow(s,350.)*3.2+pow(s,24.)*.28);
+ float s=max(dot(d,L),0.);c+=mix(vec3(1.,.82,.55),vec3(.95,.35,.75),dusk)*(pow(s,350.)*mix(3.2,.55,dusk)+pow(s,24.)*mix(.28,.34,dusk));
  if(d.y>0.015){vec2 cp=d.xz/(d.y+.22);
   float cl=fbm(cp*.85+vec2(time*.012,0.));
   float cl2=fbm(cp*2.3-vec2(time*.02,1.7));
   float cm=smoothstep(.58,.78,cl*.72+cl2*.38)*smoothstep(.015,.16,d.y);
-  vec3 cloudCol=mix(vec3(.88,.93,1.),vec3(1.25,1.18,1.05),pow(s,3.));
+  vec3 cloudCol=mix(mix(vec3(.88,.93,1.),vec3(1.25,1.18,1.05),pow(s,3.)),mix(vec3(.16,.13,.34),vec3(.72,.30,.72),pow(s,2.)),dusk);
   c=mix(c,cloudCol,cm*.82);
   c+=vec3(1.,.9,.75)*cm*pow(s,18.)*.35;}
  return c;}
@@ -576,7 +589,13 @@ function limb(F,pts,r0,col,mt=14){for(let i=0;i<pts.length-1;i++){
     r0*(1-.28*t)*(i?.92:1),col,mt);}}}
 /* ---- circuit ---- */
 let samples=[],trackLen=0;
-function buildTrack(){const pts=TRACKS[trackIdx].pts,N=pts.length;samples=[];seed=100+trackIdx*77;
+function buildTrack(){const raw=TRACKS[trackIdx].pts,N=raw.length;
+ const tf=phase===1?[1.14,.86]:phase===2?[.86,1.16]:phase===3?[1.07,1.07]:[1,1];
+ trackHalf=phase===1?8.5:phase===2?6.8:7.6;
+ const pts=raw.map(([x,z],i)=>{const a=Math.atan2(z,x);
+  const wave=phase===1?1+.05*Math.sin(a*3+1):phase===2?1+.06*Math.sin(a*4):phase===3?1+.04*Math.sin(a*2+.5):1;
+  return[x*tf[0]*wave,z*tf[1]*wave]});
+ samples=[];seed=100+trackIdx*77;
  for(let i=0;i<N;i++){const p0=pts[(i-1+N)%N],p1=pts[i],p2=pts[(i+1)%N],p3=pts[(i+2)%N];
   for(let j=0;j<48;j++){const t=j/48,t2=t*t,t3=t2*t; /* spline rapat luwes */
    const f=k=>.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3);
@@ -584,7 +603,8 @@ function buildTrack(){const pts=TRACKS[trackIdx].pts,N=pts.length;samples=[];see
  trackLen=0;for(let i=0;i<samples.length;i++){const a=samples[i],b=samples[(i+1)%samples.length];
   a.dx=b.x-a.x;a.dz=b.z-a.z;a.seg=Math.hypot(a.dx,a.dz);a.s=trackLen;trackLen+=a.seg;
   const l=a.seg||1;a.tx=a.dx/l;a.tz=a.dz/l;a.nx=-a.tz;a.nz=a.tx;
-  a.y=Math.sin(i/samples.length*Math.PI*6)*2.15+Math.sin(i/samples.length*Math.PI*14+1.3)*.55;}} /* elevasi organik 2 oktaf */
+  const elev=phase===1?2.9:phase===2?1.15:phase===3?3.45:2.15;
+  a.y=Math.sin(i/samples.length*Math.PI*6)*elev+Math.sin(i/samples.length*Math.PI*14+1.3)*elev*.26;}} /* elevasi organik 2 oktaf */
 function at(s,lat=0){s=((s%trackLen)+trackLen)%trackLen;let lo=0,hi=samples.length-1;
  while(lo<hi){const mid=(lo+hi+1)>>1;if(samples[mid].s<=s)lo=mid;else hi=mid-1}
  const a=samples[lo],b=samples[(lo+1)%samples.length],t=a.seg?(s-a.s)/a.seg:0;
@@ -672,7 +692,7 @@ const STYLES=[null,{line:-1.6,aggro:.20,drift:.42,tag:'the Hunter'},
  {line:.9,aggro:.13,drift:.55,tag:'the Fox'}];
 const aliveN=()=>racers.filter(r=>!r.out).length;
 const SHOT=+new URLSearchParams(location.search).get('shot')||0;
-function reset(){staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shells=[];bananas=[];pads=[];puddles=[];parts=[];
+function reset(){phase=0;biome=null;weather='clear';staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shells=[];bananas=[];pads=[];puddles=[];parts=[];
  state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];blasts=[];camKick=0;koCount=0;phase=0;biome=null;weather='clear';history=[];dashReq=0;rewindReq=false;
  ramps=[.16,.36,.58,.79].map(f=>({s:f*trackLen,lat:0}));
  replayBuf=[];replayMode=false;photoMode=false;fogS=0;flashS=0;boltT=0;weatherT=0;
@@ -1512,7 +1532,8 @@ function drawWorld(){const T=curT();seed=100+trackIdx*77;
  /* langit: dome gradient + matahari */
  for(let i=0;i<10;i++){const y0=-30+i*34;
   cyl(ID,0,y0+17,0,540,34,T.sky,15,24,'y');}
- sph(ID,300,150,-330,34,[1,.92,.55],12);sph(ID,300,150,-330,48,[1,.85,.4],12,.9);
+ if(phase===2){sph(ID,300,150,-330,26,[.92,.90,1],12);sph(ID,300,150,-330,40,[.55,.25,.85],12,.9)} /* bulan neon dusk */
+ else{sph(ID,300,150,-330,34,[1,.92,.55],12);sph(ID,300,150,-330,48,[1,.85,.4],12,.9)}
 
  /* tanah bergelombang organik berlapis (bukan disc flat) */
  {const G=44,EXT=560;
@@ -1539,25 +1560,27 @@ function drawWorld(){const T=curT();seed=100+trackIdx*77;
   cone(ID,Math.cos(a)*r,-4,Math.sin(a)*r,95+rnd()*45,h,[.46,.56,.72],11,24);
   cone(ID,Math.cos(a)*r,h*.62,Math.sin(a)*r,34,h*.42,[.97,.98,1],11,18);}
  /* track: permukaan per sektor + kerb + garis tengah */
- const SURF=[[[.20,.21,.25],1],[[.22,.23,.27],1],[[.42,.33,.24],5],[[.76,.64,.46],3],
-  [[.20,.21,.25],1],[[.40,.31,.23],4],[[.06,.32,.56],6],[[.20,.21,.25],1]];
+ const SURF=[[[.20,.21,.25],1],[[.22,.23,.27],1],[[.42,.33,.24],5],[[.24,.28,.34],1],
+  [[.20,.21,.25],1],[[.23,.25,.30],1],[[.10,.30,.48],1],[[.20,.21,.25],1]];
+ /* track bersih: aspal rapi semua sektor (jembatan kayu saja yang beda),
+    nol tanah lumpur/pasir kotor di garis balap */
  const n=samples.length;
  for(let i=0;i<n;i++){const a=samples[i],b=samples[(i+1)%n],sec=sector(a.s); /* tiap sampel: garis mengalir */
   const P=(p,lat,dy=0)=>[p.x+p.nx*lat,p.y+dy,p.z+p.nz*lat];
   quad(ID,P(a,-13,-.32),P(a,13,-.32),P(b,13,-.32),P(b,-13,-.32),shade(T.grass,.72),2);
-  quad(ID,P(a,-7.6,0),P(a,7.6,0),P(b,7.6,0),P(b,-7.6,0),SURF[sec][0],SURF[sec][1]);
+  quad(ID,P(a,-trackHalf,0),P(a,trackHalf,0),P(b,trackHalf,0),P(b,-trackHalf,0),SURF[sec][0],SURF[sec][1]);
   if(sec===2)for(let k=-3;k<=3;k++) /* plank jembatan */
    quad(ID,P(a,k*2.05,.05),P(a,k*2.05+1.7,.05),P(b,k*2.05+1.7,.05),P(b,k*2.05,.05),WOOD,5);
   if(sec!==6&&sec!==2)for(const wl of[-2.3,2.3])
    quad(ID,P(a,wl-.85,.015),P(a,wl+.85,.015),P(b,wl+.85,.015),P(b,wl-.85,.015),
     shade(SURF[sec][0],.84),SURF[sec][1]);
-  for(const el of[-7.15,7.15]){ /* garis tepi membulat berprofil */
+  for(const el of[-(trackHalf-.45),trackHalf-.45]){ /* garis tepi membulat berprofil */
    quad(ID,P(a,el-.30,.015),P(a,el,.10),P(b,el,.10),P(b,el-.30,.015),[1,.48,.06],9);
    quad(ID,P(a,el,.10),P(a,el+.30,.015),P(b,el+.30,.015),P(b,el,.10),[1,.55,.10],9);}
   const kerb=Math.floor(i/9)%2?[1,.42,.04]:[.05,.34,.96];
   for(const sd of[-1,1]){ /* kerb tabung membulat, bukan balok kotak */
-   quad(ID,P(a,sd*8.75,.02),P(a,sd*8.15,.24),P(b,sd*8.15,.24),P(b,sd*8.75,.02),shade(kerb,.88),8);
-   quad(ID,P(a,sd*8.15,.24),P(a,sd*7.6,.05),P(b,sd*7.6,.05),P(b,sd*8.15,.24),kerb,8);}
+   quad(ID,P(a,sd*(trackHalf+1.15),.02),P(a,sd*(trackHalf+.55),.24),P(b,sd*(trackHalf+.55),.24),P(b,sd*(trackHalf+1.15),.02),shade(kerb,.88),8);
+   quad(ID,P(a,sd*(trackHalf+.55),.24),P(a,sd*trackHalf,.05),P(b,sd*trackHalf,.05),P(b,sd*(trackHalf+.55),.24),kerb,8);}
   if(Math.floor(i/13)%2===0&&sec!==6){ /* dash tengah membulat */
    quad(ID,P(a,-.34,.02),P(a,0,.09),P(b,0,.09),P(b,-.34,.02),[1,1,1],0);
    quad(ID,P(a,0,.09),P(a,.34,.02),P(b,.34,.02),P(b,0,.09),[.96,.97,1],0);}
@@ -1823,15 +1846,15 @@ function drawDynamicRest(){
     ekor berlapis — terbaca siluet garuda dari jauh, bukan prop kotak. */
  {const p=racers[0],ga=at(p.s+guardianDs,guardianLat+Math.sin(now*.32)*3);
   const flap=Math.sin(now*3.4)*.42,bob=Math.sin(now*1.7)*.8;
-  const F=frame(ga.x,ga.y+12.6+bob,ga.z,ga.ang,Math.sin(now*.32)*.10,-.06,1.52);
+  const F=frame(ga.x,ga.y+15.4+bob,ga.z,ga.ang+.65,Math.sin(now*.32)*.10,.18,2.0); /* Guardian besar gagah dominan */
   const GOLD=[1,.72,.12],GOLD2=[.92,.48,.05],CREAM=[1,.93,.78],RED=[.82,.13,.10],
    DARK=[.30,.16,.05],AMBER=[1,.62,.05];
   /* badan memanjang atletis + leher + dada berpelat — gagah, bukan bulat jinak */
-  sph(F,0,0,-.3,2.05,GOLD,14,.62,.70,2.20);
+  sph(F,0,0,-.3,2.05,GOLD,14,.58,.56,2.20);
   sph(F,0,.55,1.55,1.35,GOLD,14,.85,.78,1.25);             /* leher/dada atas */
   for(let i=0;i<4;i++)sph(F,0,.62-i*.52,1.95-i*.34,1.02-i*.10,
    i%2?RED:CREAM,14,.42,1.02,.62);                         /* pelat dada berlapis */
-  sph(F,0,1.72,2.72,1.02,CREAM,14,.98,.92,1.08);           /* kepala */
+  sph(F,0,1.72,2.72,1.14,CREAM,14,1.0,.95,1.10);           /* kepala */
   for(let i=0;i<11;i++){const a=i/11*6.2832;               /* ruff bulu leher */
    sph(F,Math.cos(a)*1.02,1.18+Math.sin(a)*.72,2.18,.42,i%2?GOLD2:RED,14,.55,.5,1.7);}
   sph(F,0,1.46,4.05,.48,AMBER,12,.55,.55,2.25);            /* paruh atas panjang runcing */
@@ -1851,7 +1874,7 @@ function drawDynamicRest(){
   for(const sd of[-1,1]){
    /* sayap: bulu primer panjang berlapis menyapu ke belakang, ujung gelap */
    for(let w=0;w<7;w++){const lift=flap*(.55+w*.55);
-    box(F,sd*(2.45+w*1.42),1.05+lift+w*.20,-.25-w*.58,3.55-w*.20,.17,.66-w*.045,
+    box(F,sd*(2.45+w*1.42),1.05+lift+w*.20,-.25-w*.58,3.55-w*.20,.36,.98-w*.06,
      w>4?DARK:w%2?GOLD2:GOLD,14,sd*(.16+w*.055),sd*(.14+flap*.34));}
    for(let w=0;w<5;w++)                                    /* covert row atas */
     sph(F,sd*(1.85+w*1.35),1.42+flap*(.5+w*.5)+w*.18,.28-w*.42,1.05-w*.10,
@@ -1893,22 +1916,22 @@ function drawDynamicRest(){
    for(let i=0;i<N;i++){
     const h1=((i*2654435761)>>>0)/4294967296,h2=((i*2246822519+97)>>>0)/4294967296,
      h3=((i*3266489917+193)>>>0)/4294967296;
-    const ds=-16+h1*96,lt=-17+h2*34;
-    if(ds>-7&&ds<9&&Math.abs(lt-p.lat)<3.6)continue; /* hero jernih */
-    const a=at(p.s+ds,lt),near=i%3===0,
+    const ds=-10+h1*104,lt=-17+h2*34;
+    if(ds>-11&&ds<17&&Math.abs(lt-p.lat)<7.5)continue; /* hero+foreground jernih, nol coretan besar */
+    const a=at(p.s+ds,lt),near=i%4===0,
      fall=((now*(storm?3.1:2.3)+h3*7)%1),
-     top=a.y+15-fall*15,len=near?(storm?3.2:2.6):(storm?2.3:1.9),
-     slant=(storm?1.15:.42)*(len/1.9),w=near?.13:.07;
+     top=a.y+15-fall*15,len=near?(storm?2.15:1.75):(storm?1.55:1.25),
+     slant=(storm?.55:.24)*(len/1.5),w=near?.045:.028;
     tri(ID,[a.x-w,top,a.z],[a.x+w,top,a.z],
      [a.x+slant,top-len,a.z],
-     near?[.90,.97,1]:(i%2?[.62,.84,1]:[.76,.90,1]),12);}
+     near?[.62,.78,1]:(i%2?[.42,.62,.98]:[.52,.72,1]),12);}
    /* cipratan tanah: titik pipih kecil biru pucat di aspal basah */
    for(let i=0;i<(storm?320:210);i++){
     const h1=((i*2654435761+12345)>>>0)/4294967296,h2=((i*2246822519+6789)>>>0)/4294967296;
     const ds=-20+h1*88,lt=-12+h2*24;
     if(ds>-6&&ds<8&&Math.abs(lt-p.lat)<3.2)continue;
     const a=at(p.s+ds,lt),ph=((now*2.6+i*.37)%1);
-    sph(ID,a.x,a.y+.04,a.z,.07+ph*.15,[.58,.76,.94],12,.14,1,1);}}
+    sph(ID,a.x,a.y+.04,a.z,.05+ph*.10,[.50,.68,.92],12,.14,1,1);}}
   if(boltT>0){ /* petir bercabang menyambar di latar, nol menutup hero */
    const ba=at(p.s+38,boltSeed>5?22:-22);let bx=ba.x,by=ba.y+56,bz=ba.z;
    for(let seg=0;seg<9;seg++){const nx=bx+Math.sin(boltSeed*7+seg*2.3)*4.2,ny=by-7.4,nz=bz+Math.cos(boltSeed*5+seg*1.9)*3;
@@ -1952,7 +1975,7 @@ function drawDynamicRest(){
    for(let k=0;k<3;k++)box(G,0,6.5-k*1.25,0,2.3-k*.45,.72,.3,[1,.85,.15],12,0,0,.0);
    for(let k=0;k<5;k++)sph(G,-2.6+k*1.3,8.65,0,.34,k%2?[.3,1,.55]:[1,1,1],12);
    for(let k=0;k<4;k++){const ca=at(trackLen*.61+9+k*7,6.4-k*1.1);
-    cyl(ID,ca.x,ca.y+1.0,ca.z,.55,.16,[1,.82,.12],16,20,'x');}}}
+    const CF=frame(ca.x,ca.y+1.0,ca.z,ca.ang+now*2.6+k);torus(CF,0,0,0,.52,.17,[1,.78,.08],16);cyl(CF,0,0,0,.42,.30,[1,.86,.18],16,20,'z');}}}
  for(const rg of rings){const ahead=((rg.s-racers[0].s)%trackLen+trackLen)%trackLen;
   if(ahead<20||ahead>135)continue; /* ring tidak pernah menutup kamera/hero */
   const a=at(rg.s,rg.lat),F=frame(a.x,a.y+3.4+Math.sin(now*2.2+rg.s)*.22,a.z,a.ang);
@@ -1968,9 +1991,10 @@ function drawDynamicRest(){
   for(const sd of[-1,1]){cyl(F,sd*5.1,1.7,.6,.16,3.4,[.92,.93,.95],16,8);
    tri(F,[sd*5.1,3.4,.6],[sd*5.1,2.5,.6],[sd*5.1+Math.sin(now*7+sd)*.4,3.0,2.2],sd<0?[1,.45,.08]:[.15,.75,.95],12);}}
  for(const bm of bombs){const a=at(bm.s,bm.lat),pu=1+Math.sin(now*22)*.13;
-  sph(ID,a.x,a.y+.85,a.z,.82*pu,[.10,.10,.14],9);sph(ID,a.x+.3,a.y+1.35,a.z+.3,.22,[1,.25,.12],12);
-  cyl(ID,a.x,a.y+1.72,a.z,.12,.5,[.45,.3,.15],5,8);
-  sph(ID,a.x+Math.sin(now*30)*.25,a.y+2.05,a.z,.30,[1,.82,.15],12);}
+  disc(ID,a.x,a.y+.05,a.z,1.05,[.04,.05,.08],2);
+  sph(ID,a.x,a.y+.68,a.z,.82*pu,[.10,.10,.14],9);sph(ID,a.x+.3,a.y+1.18,a.z+.3,.22,[1,.25,.12],12);
+  cyl(ID,a.x,a.y+1.55,a.z,.12,.5,[.45,.3,.15],5,8);
+  sph(ID,a.x+Math.sin(now*30)*.25,a.y+1.88,a.z,.30,[1,.82,.15],12);}
  for(const b of boxes)if(b.taken<=0){const a=at(b.s,b.lat),bob=softNoise(now*2.4,b.s)*.36;
   const F=frame(a.x,a.y+1.45+bob,a.z,now*1.9+b.s,Math.sin(now*1.7+b.s)*.14);
   rbox(F,0,0,0,1.35,1.35,1.35,[.20,.68,.96],12);
@@ -1980,8 +2004,11 @@ function drawDynamicRest(){
   box(F,0,.72,0,.9,.1,.9,[1,.82,.12],12);
   disc(ID,a.x,a.y+.05,a.z,1.7,[.05,.25,.35],2);}
  for(const c of coins)if(!c.taken){const a=at(c.s,c.lat),bob=softNoise(now*3.1,c.s*2)*.19;
-  cyl(ID,a.x,a.y+1.05+bob,a.z,.56,.15,[1,.82,.12],16,24,'x');
-  cyl(ID,a.x,a.y+1.05+bob,a.z,.35,.19,[1,.92,.35],12,16,'x');}
+  const F=frame(a.x,a.y+1.05+bob,a.z,a.ang+now*2.6+c.s);
+  torus(F,0,0,0,.52,.17,[1,.78,.08],16); /* koin berdimensi: rim tebal */
+  cyl(F,0,0,0,.42,.30,[1,.86,.18],16,20,'z');
+  box(F,0,0,.17,.52,.16,.06,[1,.96,.55],12);box(F,0,0,.17,.16,.52,.06,[1,.96,.55],12);
+  sph(F,0,0,.20,.13,[1,.62,.05],12,.6);}
  for(const bn of bananas){const a=at(bn.s,bn.lat);
   sph(ID,a.x,a.y+.55,a.z,.62,[1,.85,.1],0,.8);sph(ID,a.x+.5,a.y+.85,a.z,.45,[1,.9,.2],0,.8);
   cyl(ID,a.x,a.y+1.25,a.z,.14,.7,[.35,.55,.15],10,8);}
@@ -2060,34 +2087,35 @@ function drawKart(r){const a=at(r.s,r.lat);
   /* KARAKTER NAIK KELAS (Kenney tetap): visor kaca melengkung + highlight,
      chin guard, ear pod, shoulder pad, crest khas per racer (idx%4) —
      identitas pembalap pro terbaca di frame, wajah tidak tertutup total */
-  sph(F,0,2.14,.40,.50,[.06,.16,.34],17,.36,1.08,.56);     /* visor di mata */
-  box(F,-.18,2.23,.64,.50,.07,.06,[.80,.95,1],12,0,.18);   /* kilau visor */
+  sph(F,0,2.12,.38,.52,SKIN[r.idx%4],19,.78,1.02,.62);      /* wajah terang jelas */
+  sph(F,0,2.48,.42,.46,[.10,.28,.52],17,.30,1.08,.52);     /* visor naik di dahi */
+  box(F,-.18,2.54,.66,.50,.07,.06,[.80,.95,1],12,0,.18);   /* kilau visor */
   /* EKSPRESI KARAKTER (minus gamer pro): mata/alism/mulut hidup di atas
      visor — menang: mata bintang + senyum lebar + tangan naik; kalah/
      kena item: mata X/spiral + mulut cemberut + kepala geleng. */
   {const mood=r.mood||0,shake=mood<0?Math.sin(now*13+r.idx)*.045:0;
    const bounce=mood>0?Math.abs(Math.sin(now*7+r.idx))*.07:0;
    for(const sd of[-1,1]){
-    if(mood<0){box(F,sd*.20+shake,2.20+bounce,.66,.17,.045,.04,[1,1,1],12,0,sd*.7);
-     box(F,sd*.20+shake,2.20+bounce,.66,.17,.045,.04,[1,1,1],12,0,sd*-.7);} /* mata X pusing */
-    else{sph(F,sd*.20+shake,2.20+bounce,.66,mood>0?.085:.07,mood>0?[1,.85,.15]:[1,1,1],12,.9);
-     sph(F,sd*.20+shake,2.20+bounce,.72,.038,[.06,.06,.10],12);}
-    box(F,sd*.21+shake,2.36+bounce,.64,.20,.05,.04,[.16,.10,.06],14,0,
+    if(mood<0){box(F,sd*.21+shake,2.22+bounce,.72,.22,.06,.05,[.16,.08,.06],12,0,sd*.7);
+     box(F,sd*.21+shake,2.22+bounce,.72,.22,.06,.05,[.16,.08,.06],12,0,sd*-.7);} /* mata X pusing */
+    else{sph(F,sd*.21+shake,2.22+bounce,.70,mood>0?.115:.10,[1,1,1],12,.95);
+     sph(F,sd*.21+shake,2.22+bounce,.78,.055,mood>0?[1,.72,.05]:[.06,.06,.10],12);}
+    box(F,sd*.22+shake,2.40+bounce,.70,.24,.06,.05,[.16,.10,.06],14,0,
      mood>0?sd*-.35:mood<0?sd*.55:sd*.08);}                                    /* alis ekspresi */
    if(mood>0)for(let i=0;i<5;i++){const t=i/4,an=Math.PI*(1.18+.64*t);        /* senyum lebar */
-    sph(F,Math.cos(an)*.21,2.02+Math.sin(an)*.13+bounce,.64,.045,[1,1,1],12);}
+    sph(F,Math.cos(an)*.26,2.04+Math.sin(an)*.16+bounce,.72,.062,[.62,.16,.14],12);}
    else if(mood<0)for(let i=0;i<5;i++){const t=i/4,an=Math.PI*(.18+.64*t);    /* cemberut */
-    sph(F,Math.cos(an)*.19,1.86+Math.sin(an)*.11,.64,.042,[.55,.18,.16],12);}
-   else box(F,shake,1.96,.64,.20,.04,.04,[.55,.25,.20],14);                  /* mulut datar */
-   sph(F,-.36+shake,2.02+bounce,.60,.075,[1,.55,.5],12,.7);                   /* pipi */
-   sph(F,.36+shake,2.02+bounce,.60,.075,[1,.55,.5],12,.7);
+    sph(F,Math.cos(an)*.24,1.88+Math.sin(an)*.13,.72,.058,[.55,.18,.16],12);}
+   else box(F,shake,1.97,.72,.26,.055,.05,[.55,.25,.20],14);                  /* mulut datar */
+   sph(F,-.40+shake,2.04+bounce,.64,.10,[1,.48,.42],12,.7);                   /* pipi */
+   sph(F,.40+shake,2.04+bounce,.64,.10,[1,.48,.42],12,.7);
    if((r.armUp||0)>.05){const up=easeOut(r.armUp);                            /* tangan naik menang */
     for(const sd of[-1,1]){box(F,sd*(.92+up*.22),2.55+up*.62,-.26,.24,1.15,.24,shade(C,.9),14,0,sd*-(.25+up*.45));
      sph(F,sd*(1.02+up*.48),3.05+up*1.02,-.22,.21,[.95,.95,.97],14);}}
    if(mood<0)for(let i=0;i<3;i++){const an=now*6+i*2.094;                     /* bintang pusing */
     sph(F,Math.cos(an)*.55,3.15+Math.sin(now*8+i)*.08,-.22+Math.sin(an)*.55,.11,[1,.85,.15],12);}}
-  sph(F,0,1.80,.36,.44,shade(C,.82),9,.48,.96,.64);        /* chin guard */
-  box(F,0,1.74,.60,.42,.09,.08,[1,.82,.12],12);            /* trim dagu emas */
+  sph(F,0,1.68,.30,.42,shade(C,.82),9,.38,.92,.58);        /* chin guard rendah, mulut terlihat */
+  box(F,0,1.64,.56,.42,.09,.08,[1,.82,.12],12);            /* trim dagu emas */
   for(const sd of[-1,1]){
    cyl(F,sd*.60,3.00,-.22,.21,.16,shade(C,.7),9,16,'x');   /* ear pod */
    cyl(F,sd*.68,3.00,-.22,.11,.08,[1,.82,.12],12,14,'x');
@@ -2308,7 +2336,7 @@ function drawKart(r){const a=at(r.s,r.lat);
   sph(F,Math.cos(a)*2.2,1.9+Math.sin(now*7+i)*.3,Math.sin(a)*2.2,.2,[1,.78,.08],8);}}
 /* ---- staging screenshot: fitur dibuktikan di frame ---- */
 function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
- guardianDs=[-58,-40,-74,-40,-58][SHOT-1]||-58;guardianLat=[15,9,19,9,15][SHOT-1]||15;
+ guardianDs=[-58,-34,-74,-32,-58][SHOT-1]||-58;guardianLat=[15,8,19,8,15][SHOT-1]||15;
  const P=racers[0];
  const place=(r,ds,lat,sp)=>{r.s=P.s+ds;r.total=P.total+ds;r.lat=lat;r.speed=sp};
  if(SHOT===1){setPhase(1);camMode=1;P.s=36;P.total=P.s+trackLen;P.lat=-2;P.speed=31;P.drift=.62;P.item='SHELL';P.coins=7;P.lap=2;

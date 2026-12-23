@@ -159,3 +159,19 @@ concentrated in the visible field) with small pale ground splashes on the
 wet asphalt; a clear zone around the hero keeps the kart readable, fog
 stays natural shader haze with no rain during fog. Shot 2 badge/ticker
 read HEAVY RAIN. Fresh renders 217/223/252/242 KiB, dossier kit rc=0.
+
+Honest-minus closure pass: bright expressive driver faces (skin face plate,
+visor raised to the forehead, larger star eyes/grin/cheeks, chin guard
+lowered so the mouth reads); decluttered HUD (camera chip hidden, secondary
+panels/controls/ticker/minimap shrunk, frame breathes around the hero);
+natural rain (thin blue streaks, shorter and dimmer, wide clear zone so no
+foreground scratch marks, hero stays clear); Neon Lagoon is true neon dusk
+(deep indigo zenith, magenta horizon, dark violet clouds, neon moon, not
+daytime blue); clean asphalt in every sector (no muddy dirt/sand on the
+racing line, wooden bridge only), dimensional coins (thick rim torus +
+embossed core, spinning), grounded bomb with contact shadow; Guardian
+scaled up and profiled so the wingspan reads; biome track geometry truly
+differs — Volcano wide and elongated with higher elevation, Neon narrow,
+stretched and flat, Golden Summit enlarged and tallest, road width changes
+per biome and all race positions rescale on warp. Fresh renders
+205/190/223/209 KiB, console TEX 10/10 GLB 10/10, dossier kit rc=0.
