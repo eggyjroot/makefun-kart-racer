@@ -74,3 +74,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#4db2f5;font-family:"A
  background:rgba(8,30,70,.72);color:#fff;font-weight:900;font-size:15px}}
 
 #controls{top:auto;bottom:76px;right:50%;transform:translateX(50%);white-space:nowrap;opacity:.8}
+/* perhalusan: panel membulat organik + transisi luwes, nol kotak kaku */
+#lap,#time,#cup,#item,#controls,#ticker,#stand{border-radius:22px}
+#map{border-radius:26px}
+#stand .dot{border-radius:50%}
+#boostfill{transition:width .22s cubic-bezier(.22,1,.36,1)}
+#badge{transition:opacity .35s cubic-bezier(.22,1,.36,1),transform .35s cubic-bezier(.22,1,.36,1)}
+#pos,#kmh{transition:transform .25s cubic-bezier(.22,1,.36,1)}

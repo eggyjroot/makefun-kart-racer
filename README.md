@@ -24,4 +24,13 @@ and a sector minimap; 322 lines of live commentary.
 Controls: arrows/WASD drive, SHIFT drift (in air: trick), SPACE item,
 C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
 F AI difficulty, R reset, 1-8 track, ENTER next track after finishing.
+Smoothness pass: frame-rate-independent exponential damping and cubic
+easing drive steering, lateral spring, jerk-limited throttle, suspension
+spring-damper, roll/pitch/yaw/head, camera spring with FOV breathing and
+soft-noise shake; Catmull-Rom subdivided stunt ribbons with rounded rails,
+rounded kerb/edge/dash profiles drawn every spline sample, chamfered
+rounded boxes (no sharp cubes), capsule props, tube guardrails, gusting
+multi-octave wind in the vertex shader, and organic world animation
+(crowd, flags, grass, butterflies, petals, cable cars, confetti).
+
 Gamepad and touch controls supported. Serve `game/` statically; no library.
