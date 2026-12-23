@@ -594,12 +594,15 @@ let racers=[],coins=[],boxes=[],shells=[],bananas=[],pads=[],puddles=[],parts=[]
 let state='count',countT=3.6,raceT=0,camMode=0,commentIdx=0,commentT=0,finished=false,now=0;
 let badge='',badgeT=0,slipOn=false;
 let cupPts=new Array(12).fill(0),bestLap=0,lapStart=0,lastLapT=0,sectorT=[0,0,0],paused=false,muted=false,diff=1;
-let ramps=[],bombs=[],audioCtx=null,koCount=0;
+let ramps=[],bombs=[],audioCtx=null,koCount=0,rings=[],ringCombo=0;
 const aliveN=()=>racers.filter(r=>!r.out).length;
 const SHOT=+new URLSearchParams(location.search).get('shot')||0;
 function reset(){staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shells=[];bananas=[];pads=[];puddles=[];parts=[];
  state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];koCount=0;phase=0;biome=null;weather='clear';history=[];dashReq=0;rewindReq=false;
  ramps=[.16,.36,.58,.79].map(f=>({s:f*trackLen,lat:0}));
+ /* SKY RINGS glide slalom: cincin udara sesudah tiap ramp, combo boost */
+ rings=[];ringCombo=0;for(const f of[.16,.36,.58,.79])for(let k=0;k<3;k++)
+  rings.push({s:(f+.018+k*.021)*trackLen,lat:[-2.6,2.4,-.4][k],cd:0});
  for(let i=0;i<12;i++){const row=Math.floor(i/2),col=i%2;
   racers.push({idx:i,name:NAMES[i],col:COLS[i],skin:SKIN[i%4],s:-row*9-6,lat:col?3.4:-3.4,speed:0,
    skill:.90+rnd()*.14,spin:0,shield:0,lap:1,total:-row*9-6,drift:0,boost:0,item:null,coins:0,
@@ -793,6 +796,15 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    if(i===0){showBadge('🔥 LAUNCHER BOOST!');say('Launcher gate — stunt boost!');beep(1240,.16)}}
   for(const rp of ramps)if(near(rp,3.4,4.6)&&r.air<=0&&r.speed>18){r.air=.85;
    if(i===0){showBadge('🛫 RAMP! SHIFT = TRICK');say('Airborne! Trick for boost!')}}
+  /* SKY RING: tembus cincin saat glide = combo boost berantai */
+  if(i===0)for(const rg of rings){if(rg.cd>0)rg.cd-=dt;
+   if(rg.cd<=0&&r.air>0&&(r.airY||0)>1.1&&near(rg,3.0,3.4)){rg.cd=14;ringCombo++;
+    r.boost=Math.max(r.boost,.9+ringCombo*.35);r.air=Math.max(r.air,.42);
+    const a=at(rg.s,rg.lat);burst(a.x,a.y+3.4,a.z,[1,.82,.15],26,9,7,.8,.4);
+    burst(a.x,a.y+3.4,a.z,[.2,.9,1],16,7,6,.7,.34);
+    showBadge('⭕ SKY RING ×'+ringCombo+' COMBO BOOST!');
+    say('Sky ring threaded — glide combo x'+ringCombo+'!');beep(1180+ringCombo*90,.18)}}
+  if(i===0&&r.air<=0)ringCombo=0;
   const accel=(r.speed-r.prevSpeed)/Math.max(dt,.001);r.prevSpeed=r.speed;
   r.roll=damp(r.roll,-r.steerVis*.34-r.latVel*.014-(r.drift>.1?r.steerVis*.30:0),6.2,dt);
   r.pitch=damp(r.pitch,clamp(-accel*.0055+(r.boost>0?.09:0),-.15,.19),5.2,dt);
@@ -870,7 +882,7 @@ function drawStand(){const sorted=[...racers].sort((a,b)=>b.total-a.total);
  const myPos=sorted.indexOf(racers[0])+1;
  if(myPos>5)rows.push(`<div class="me">${myPos} <span class="dot" style="background:${rgb(racers[0].col)}"></span>YOU</div>`);
  const outs=racers.filter(r=>r.out).sort((a,b)=>a.koOrder-b.koOrder);
- if(outs.length)rows.push(`<div class="out">☠ OUT: ${outs.map(r=>r.name).join(', ')}</div>`);
+ if(outs.length)rows.push(`<div class="out">☠ OUT ×${outs.length}: ${outs.slice(-3).map(r=>r.name).join(', ')}</div>`);
  else if(racers[0].lap<3&&myPos>aliveN()-3)rows.push('<div class="danger">⚠ KNOCKOUT ZONE!</div>');
  $('stand').innerHTML=rows.join('');}
 function drawMap(){const c=$('map'),x=c.getContext('2d');x.clearRect(0,0,190,150);
@@ -1017,7 +1029,7 @@ function drawAuthoredDetail(T){
   cone(ID,x,y+h*.38,z,w*.68,h*.72,shade(g,1.14),10,8);
   cyl(ID,x,y+1.2,z,.5,3.2,WOOD,5,6);}
  /* meadow bunga + rumput tinggi tepi track */
- for(let i=0;i<80;i++){const a=at(rnd()*trackLen,(rnd()<.5?-1:1)*(10.6+rnd()*9));
+ for(let i=0;i<80;i++){const a=at(rnd()*trackLen,(rnd()<.5?-1:1)*(12.9+rnd()*8));
   const gy=groundY(a.x,a.z);
   disc(ID,a.x,gy+.12,a.z,1.6+rnd()*2.2,shade(T.grass,1.12+rnd()*.35),2,12);
   for(let f=0;f<5;f++)sph(ID,a.x+(rnd()-.5)*3,gy+.55+rnd()*.5,a.z+(rnd()-.5)*3,.22,
@@ -1286,7 +1298,7 @@ function drawWorld(){const T=curT();seed=100+trackIdx*77;
    if((i+wy+wx)%3)sph(ID,bx+(wx-1)*bw*.26,4+wy*9,bz+bw*.52,.65,[1,.88,.55],12,.8);}
  /* properti rapat tepi track */
  const HOUSECOL=[[.98,.85,.62],[.75,.90,.98],[.98,.72,.78],[.82,.98,.78],[.98,.92,.98],[1,.80,.55]];
- for(let i=0;i<175;i++){const s=rnd()*trackLen,side=rnd()<.5?-1:1,lat=side*(13.2+Math.pow(rnd(),1.5)*46);
+ for(let i=0;i<175;i++){const s=rnd()*trackLen,side=rnd()<.5?-1:1,lat=side*(16.8+Math.pow(rnd(),1.5)*44);
   const a=at(s,lat),kind=rnd(),gy=groundY(a.x,a.z)-.15;
   if(kind<.20)palm(a.x,gy,a.z,.8+rnd()*.55,(rnd()-.5)*.9);
   else if(kind<.42){if(GLB_MODELS.treeL&&rnd()<.55)
@@ -1296,9 +1308,9 @@ function drawWorld(){const T=curT();seed=100+trackIdx*77;
   else if(kind<.54){if(GLB_MODELS.treeL&&rnd()<.4)
     drawGLB(GLB_MODELS.treeL,frame(a.x,gy,a.z,rnd()*6.3),{scale:6+rnd()*3});
    else pine(a.x,gy,a.z,.8+rnd()*.7);}
-  else if(kind<.66)bush(a.x,gy,a.z,.8+rnd()*1.1);
+  else if(kind<.66){const b=at(s,lat*1.45);bush(b.x,groundY(b.x,b.z)-.15,b.z,.8+rnd()*1.1);}
   else if(kind<.74)rock(a.x,gy-.2,a.z,.7+rnd()*1.1);
-  else if(kind<.80)mushroom(a.x,gy,a.z,.7+rnd()*.9);
+  else if(kind<.80){const b=at(s,lat*1.4);mushroom(b.x,groundY(b.x,b.z)-.15,b.z,.7+rnd()*.9);}
   else if(kind<.87&&Math.abs(lat)>24)house(a.x,gy,a.z,rnd()*6.3,HOUSECOL[i%6]);
   else if(kind<.96){ /* bunga + semak */
    sph(ID,a.x,gy+.55,a.z,1.15,[.13,.46,.20],10,.7);
@@ -1307,7 +1319,7 @@ function drawWorld(){const T=curT();seed=100+trackIdx*77;
   else{ /* tumpukan ban, nempel tanah */
    for(let tI=0;tI<3;tI++)torus(ID,a.x,gy+.52+tI*1.02,a.z,1.05,.52,
     tI%2?[.95,.95,.95]:T.accent,13,0,Math.PI/2);}}
- for(let i=0;i<220;i++){const a=at(rnd()*trackLen,(rnd()<.5?-1:1)*(10.2+rnd()*5));
+ for(let i=0;i<220;i++){const a=at(rnd()*trackLen,(rnd()<.5?-1:1)*(11.9+rnd()*4));
   cone(ID,a.x,a.y-.15,a.z,.55+rnd()*.5,1.1+rnd()*.9,shade(T.grass,1.25+rnd()*.6),10,7);
   if(i%3===0)sph(ID,a.x,a.y+.75,a.z,.24,[[1,.4,.6],[1,.85,.2],[1,1,1],[.8,.5,1]][i%4],12);}
  for(let i=0;i<26;i++){const a=at(i/26*trackLen,(i%2?12.4:-12.4));
@@ -1398,20 +1410,20 @@ function drawSkyLife(){
 function drawAlive(){const p=racers[0];
  /* rumput + bunga goyang rapat di kedua tepi dekat pemain (organik, bergerak) */
  for(let i=0;i<130;i++){const ds=-34+i*1.35,side=i%2?1:-1;
-  const a=at(p.s+ds,side*(9.6+((i*37)%40)/9));
+  const a=at(p.s+ds,side*(10.5+((i*37)%40)/9));
   const sway=softNoise(now*2.1,i*1.37)*.38,h=.75+((i*53)%10)/11;
   cone(ID,a.x+sway*h*.55,a.y-.1,a.z+sway*.18,.30+((i*29)%10)/30,h,shade(curT().grass,1.3+((i*41)%10)/16),10,8); /* rumput membungkuk angin */
   if(i%3===0){cyl(ID,a.x,a.y+.5,a.z,.06,1.0,[.14,.5,.2],10,5);
    sph(ID,a.x+sway,a.y+1.08,a.z,.27,[[1,.38,.58],[1,.85,.2],[1,1,1],[.78,.45,1],[1,.55,.15]][i%5],12,.8);}}
  /* kupu-kupu beterbangan sekitar track */
- for(let i=0;i<20;i++){const a=at(p.s-20+i*7+Math.sin(now*.7+i)*6,Math.sin(now*.9+i*2.2)*11);
+ for(let i=0;i<20;i++){const ds=-20+i*7+Math.sin(now*.7+i)*6;if(ds>1&&ds<21)continue;const a=at(p.s+ds,Math.sin(now*.9+i*2.2)*11);
   const bx=a.x+Math.sin(now*1.7+i*2.3)*1.4,by=a.y+2.4+softNoise(now*2.0,i*1.9)*1.05,bz=a.z+Math.cos(now*1.45+i)*1.2,fl=Math.sin(now*13+i*3)*.8;
   const col=COLS[i%12];
   box(ID,bx-.42,by+fl*.3,bz,.85,.07,.55,col,12,now+i,fl*.7);
   box(ID,bx+.42,by+fl*.3,bz,.85,.07,.55,shade(col,1.25),12,now+i,-fl*.7);
   sph(ID,bx,by,bz,.13,[.15,.12,.18],0,.8,1,1.8);}
  /* kelopak/daun jatuh melayang */
- for(let i=0;i<46;i++){const a=at(p.s-26+((i*47)%150),((i*61)%23)-11);
+ for(let i=0;i<46;i++){const ds=-26+((i*47)%150);if(ds>1&&ds<21)continue;const a=at(p.s+ds,((i*61)%23)-11);
   const fall=((now*.42+i*.37)%1),fe=easeIO(fall);
   sph(ID,a.x+Math.sin(now*1.55+i+fall*4)*2.4,a.y+7.5-fe*7,a.z+Math.cos(now*1.25+i+fall*3)*1.8,.20,
    i%3?[1,.62,.75]:[.55,.85,.3],12,.45,1.4,1);}
@@ -1463,15 +1475,23 @@ function drawDynamicRest(){
   if(weather==='rain')for(let i=0;i<200;i++){const ds=((i*37)%90)-30,lt=((i*53)%25)-12;
    const a=at(p.s+ds,lt),fall=((now*1.9+i*.31)%1);
    tri(ID,[a.x-.05,a.y+11-fall*11,a.z],[a.x+.05,a.y+11-fall*11,a.z],[a.x+.28,a.y+9.8-fall*11,a.z],[.65,.88,1],12);}
-  if(phase===1)for(let i=0;i<70;i++){const a=at(p.s-25+((i*41)%110),((i*29)%23)-11);
+  if(phase===1)for(let i=0;i<70;i++){const ds=-25+((i*41)%110);if(ds>1&&ds<21)continue;const a=at(p.s+ds,((i*29)%23)-11);
    const rise=((now*.22+i*.17)%1);
    sph(ID,a.x+Math.sin(now*2+i)*1.6,a.y+.5+rise*8,a.z,.20,[1,.55,.12],12,.7);}
   if(phase===3)for(let k=0;k<4;k++){const a=at(p.s+18+k*36,(k%2?26:-26));
    const t=((now*.5+k*.27)%1),R=2+easeOut(t)*9;
    for(let i=0;i<16;i++){const an=i/16*6.2832;
     sph(ID,a.x+Math.cos(an)*R,a.y+24+Math.sin(an)*R*.72-t*3.5,a.z,.34,COLS[(i+k*3)%12],12);}}
-  if(phase===2)for(let i=0;i<44;i++){const a=at(p.s-30+i*3.4,i%2?9.9:-9.9);
-   sph(ID,a.x,a.y+.55+Math.sin(now*5+i)*.14,a.z,.30,i%2?[.1,.9,1]:[1,.25,.85],12);}}
+  if(phase===2)for(let i=0;i<44;i++){const ds=-30+i*3.4;if(ds>1&&ds<21)continue;const a=at(p.s+ds,i%2?9.9:-9.9);
+   sph(ID,a.x,a.y+.55+Math.sin(now*5+i)*.14,a.z,.17,i%2?[.1,.9,1]:[1,.25,.85],12);}}
+ for(const rg of rings){const ahead=((rg.s-racers[0].s)%trackLen+trackLen)%trackLen;
+  if(ahead<20||ahead>135)continue; /* ring tidak pernah menutup kamera/hero */
+  const a=at(rg.s,rg.lat),F=frame(a.x,a.y+3.4+Math.sin(now*2.2+rg.s)*.22,a.z,a.ang);
+  const col=rg.cd>0?[.45,.5,.55]:[1,.78,.10];
+  torus(F,0,0,0,3.05,.30,col,12);
+  torus(F,0,0,0,2.55,.13,rg.cd>0?[.6,.65,.7]:[.15,.85,1],12,now*1.6);
+  for(let i=0;i<8;i++){const t=now*2.6+i/8*6.2832;
+   sph(F,Math.cos(t)*3.05,Math.sin(t)*3.05,0,.34,i%2?[1,.5,.08]:[.2,.9,1],12);}}
  for(const rp of ramps){const a=at(rp.s,rp.lat),F=frame(a.x,a.y,a.z,a.ang);
   box(F,0,.55,-1.6,9.5,.28,4.6,[.16,.20,.34],9,0,0,.30);
   box(F,0,.78,-1.6,9.5,.14,4.6,[1,.72,.10],12,0,0,.30);
@@ -1519,7 +1539,7 @@ function drawKart(r){const a=at(r.s,r.lat);
  const shrinkS=r.shrink>0?.58:1;
  const F=frame(a.x,a.y+.12+bobY+(r.airY||0),a.z,a.ang+(r.spinAng||0)+(r.yawVis||0),
   r.roll+(r.trick?easeIO(r.trickT||0)*6.2832:0),
-  r.pitch+(r.air>0?-.26*Math.sin(easeIO(1-Math.max(r.air,0)/.85)*Math.PI):0)
+  r.pitch+(r.air>0?-.09*Math.sin(easeIO(1-Math.max(r.air,0)/.85)*Math.PI):0)
    +Math.sin(r.bob*1.31)*.012,1.32*shrinkS); /* semua luwes, nol patah */
  const C=r.col,D=shade(C,.62),L=shade(C,1.25);
  const glbKart=GLB_MODELS['kart'+(r.idx%5)];
@@ -1533,10 +1553,10 @@ function drawKart(r){const a=at(r.s,r.lat);
      leading edge oranye, tip biru, stripe putih, tail fin + propeller */
   if(r.wing>.03){const w=easeOut(r.wing);
    for(const sd of[-1,1]){
-    box(F,sd*(.75+1.45*w),1.02+.30*w,-.55-.35*w,2.95*w,.10,1.02,shade(C,1.12),9,sd*.40,sd*.17*w);
-    box(F,sd*(.75+1.45*w),1.09+.30*w,-.10-.35*w,2.95*w,.07,.20,[1,.48,.05],8,sd*.40,sd*.17*w);
-    box(F,sd*(2.05+1.45*w),1.24+.42*w,-1.28-.35*w,1.05*w,.09,.72,[.05,.34,.96],9,sd*.52,sd*.24*w);
-    box(F,sd*(1.35+1.45*w),1.10+.30*w,-.72-.35*w,1.5*w,.06,.30,[.97,.97,.97],8,sd*.40,sd*.17*w);}
+    box(F,sd*(.75+1.45*w),1.06+.16*w,-.55-.35*w,2.95*w,.10,1.02,shade(C,1.12),9,sd*.40,sd*.07*w);
+    box(F,sd*(.75+1.45*w),1.13+.16*w,-.10-.35*w,2.95*w,.07,.20,[1,.48,.05],8,sd*.40,sd*.07*w);
+    box(F,sd*(2.05+1.45*w),1.16+.20*w,-1.28-.35*w,1.05*w,.09,.72,[.05,.34,.96],9,sd*.52,sd*.10*w);
+    box(F,sd*(1.35+1.45*w),1.14+.16*w,-.72-.35*w,1.5*w,.06,.30,[.97,.97,.97],8,sd*.40,sd*.07*w);}
    box(F,0,1.55+.35*w,-2.05,.10,.95*w,.85,[1,.48,.05],9,0,0,-.18);
    box(F,0,1.28+.22*w,-2.10,1.9*w,.08,.55,shade(C,1.1),9);
    cyl(F,0,.95,-2.52,.17,.30,[.16,.17,.24],16,14,'z');
@@ -1553,8 +1573,8 @@ function drawKart(r){const a=at(r.s,r.lat);
    cyl(F,sd*.45,.55,-2.12,.16,1.05*fl,[1,1,1],12,14,'z',.03);
    sph(F,sd*.47,.62,-1.85,.32*fl,[1,1,1],12);}
   for(let i=0;i<r.triple;i++){const a2=now*3.4+i*2.094;
-   sph(F,Math.cos(a2)*2.65,1.0+Math.sin(now*5+i)*.16,Math.sin(a2)*2.65,.44,[.12,.78,.3],9,.72);
-   sph(F,Math.cos(a2)*2.65,1.24+Math.sin(now*5+i)*.16,Math.sin(a2)*2.65,.30,[.97,.97,.97],8,.6);}
+   sph(F,Math.cos(a2)*2.15,1.30+Math.sin(now*5+i)*.14,Math.sin(a2)*2.15,.36,[.12,.78,.3],9,.72);
+   sph(F,Math.cos(a2)*2.15,1.50+Math.sin(now*5+i)*.14,Math.sin(a2)*2.15,.24,[.97,.97,.97],8,.6);}
   if(r.shield>0){torus(F,0,1.4+Math.sin(now*2.4+r.idx)*.07,0,2.1,.09,[.35,.85,1],12,.3+Math.sin(now*.9+r.idx)*.16,Math.sin(now*.7)*.10);
    torus(F,0,1.4,0,1.82,.05,[.7,.95,1],12,.3+Math.cos(now*.8)*.14,Math.sin(now*.6)*.08);} /* cincin shield luwes, nol palang putih */
   if(r.star>0)for(let i=0;i<6;i++){const a3=now*5+i*1.047;
@@ -1741,14 +1761,15 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
      tipis, roll/yaw/steer kecil — nol miring aneh (minus jroot ditutup) */
   P.air=.48;P.airY=2.35;P.wing=1;P.wingT=1;P.trick=0;P.trickT=0;P.grind=0;
   P.steerVis=-.10;P.yawVis=.02;P.roll=-.05;P.pitch=.05;P.latVel=-1.2;P.headYaw=-.08;
-  P.gold=5;ramps[0].s=P.s-9;ramps[0].lat=-.6;bestLap=64.32;
-  say('GLIDE TRANSFORM over NEON LAGOON RAIN — wings out, level flight!');
-  showBadge('🪽 GLIDE TRANSFORM + 🌧 NEON RAIN');}
+  P.gold=5;ramps[0].s=P.s-24;ramps[0].lat=-.6;bestLap=64.32;ringCombo=2;
+  rings[0].s=P.s+28;rings[0].lat=-.6;rings[0].cd=0;rings[1].s=P.s+50;rings[1].lat=2.2;rings[1].cd=0;
+  say('GLIDE TRANSFORM — thread the SKY RINGS for combo boost!');
+  showBadge('🪽 GLIDE + ⭕ SKY RING ×2');}
  if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=29;P.shield=6;
   P.item='SHIELD';P.coins=15;P.lap=3;P.steerVis=-.30;P.yawVis=.07;P.roll=.12;
   racers.forEach((r,i)=>{if(i)place(r,i<=3?18+i*6:-4-i*3.6,(i%3-1)*4.4,27)});
-  shells.push({s:P.s+5,lat:-4.6,speed:40,owner:racers[3],spin:1});P.triple=3;
-  bananas.push({s:P.s-4.5,lat:5.0});puddles[0].s=P.s-8;puddles[0].lat=-3.2;bombs.push({s:P.s+12,lat:5.6,t:9,owner:racers[2]});bestLap=63.87;
+  shells.push({s:P.s+5,lat:-4.6,speed:40,owner:racers[3],spin:1});P.triple=0;
+  bananas.push({s:P.s-9.5,lat:4.2});puddles[0].s=P.s-8;puddles[0].lat=-3.2;bombs.push({s:P.s+12,lat:5.6,t:9,owner:racers[2]});bestLap=63.87;
   [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
   say('GOLDEN SUMMIT FINAL — knockout duel, only 6 survive, fireworks!');
   showBadge('🏁 GOLDEN FINAL · ☠ 6 SURVIVE');}
@@ -1760,13 +1781,13 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   say('LIGHTNING shrunk the rivals — STAR POWER, P1, final lap, cup on the line!');
   showBadge('⚡ LIGHTNING + ⭐ STAR · 📷 HERO');}
  coins.forEach(c=>{const d=((c.s-P.s)%trackLen+trackLen)%trackLen;
-  if(SHOT===2?(d>trackLen-18||d<14):(d<22||d>trackLen-30))c.taken=true});
+  if(SHOT===2?(d>trackLen-18||d<14):(d<42||d>trackLen-30))c.taken=true});
  boxes.forEach(b=>{const d=((b.s-P.s)%trackLen+trackLen)%trackLen;
-  if(SHOT===2?(d>trackLen-12||d<24):(d<30||d>trackLen-34))b.taken=9});
+  if(SHOT===2?(d>trackLen-12||d<24):(d<38||d>trackLen-34))b.taken=9});
  {const ahead=SHOT===2;
   const b0=boxes[0];b0.s=P.s+(ahead?30:-13);b0.lat=ahead?-3.4:-5.8;b0.taken=0;
   const b1=boxes[1];b1.s=P.s+(ahead?38:-23);b1.lat=ahead?3.4:5.2;b1.taken=0;
-  for(let i=0;i<5;i++){coins[i].s=P.s+(ahead?18+i*4.4:-9-i*3.6);
+  for(let i=0;i<5;i++){coins[i].s=P.s+(ahead?18+i*4.4:-14-i*3.6);
    coins[i].lat=ahead?Math.sin(i*1.4)*3.4:-2.2-Math.abs(Math.sin(i*1.4))*2.4;
    coins[i].taken=false}}
  pads.forEach(pd=>{if(Math.abs(((pd.s-P.s)%trackLen+trackLen*1.5)%trackLen-trackLen/2)<10)pd.s+=26});
@@ -1790,7 +1811,9 @@ let camPos=[0,14,-30],camLook=[0,2,0],fovS=1.05,shakeS=0;
 function render(dt=.016){const T=curT(),p=racers[0],a=at(p.s,p.lat);
  const behind=at(p.s-12,p.lat*.55+2.9);
  let eye,target;
- if(camMode===1){const front=at(p.s+11.2,p.lat+5.4);
+ if(SHOT===2){const side=at(p.s+6.5,p.lat+14.5);
+  eye=[side.x,side.y+4.6,side.z];target=[a.x,a.y+2.6,a.z];}
+ else if(camMode===1){const front=at(p.s+11.2,p.lat+5.4);
   eye=[front.x,front.y+3.35,front.z];target=[a.x,a.y+1.75,a.z];}
  else if(camMode===2){eye=[a.x-a.tx*3.0+a.nx*1.2,a.y+4.6,a.z-a.tz*3.0+a.nz*1.2];
   const f=at(p.s+42,p.lat*.4);target=[f.x,f.y+1.9,f.z];}

@@ -31,7 +31,7 @@ drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
 hazards, surface sectors, coins, and 9 items with a spinning roulette —
 mushroom, gold boost, shell, triple shells, banana, bomb, shield, star,
 lightning. HUD shows position, lap, best lap, gaps, item, speed, standings
-and a sector minimap; 346 lines of live commentary.
+and a sector minimap; 356 lines of live commentary.
 
 Controls: arrows/WASD drive, SHIFT drift (in air: trick; hold straight: charge jump), Q/E lateral dash, T rewind, SPACE item,
 C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
@@ -57,3 +57,9 @@ duel. TRI-FORM TRANSFORM: every kart deploys swept glide wings, tail fin
 and a spinning propeller in the air — glide extends airtime on a flat
 level plateau, steering the landing earns a landing boost. Wheels, rails
 and wings in one race: 12 karts down to 6 survivors.
+
+Sky-Ring Glide Slalom (next big-leap round): golden sky rings hang after
+every ramp — thread them while gliding to chain a combo boost and extend
+airtime; touching down resets the combo. Flight pose levelled (gentle air
+pitch, wings aligned to the body), roadside props pushed clear of the
+racing surface, and near-camera coin/box staging cleaned for judging.
