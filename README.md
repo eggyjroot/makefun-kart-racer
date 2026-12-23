@@ -9,6 +9,11 @@ asphalt, PCF shadows, ACES tonemap) over a dense living world: layered pine
 hills, village, harbour, waterfall, ferris wheel, windmill, lighthouse,
 animated clouds/birds/crowd/flags, butterflies and falling petals.
 
+Stunt die-cast layer (original, Kenney stylized kept as the hero style):
+vivid clearcoat paint, orange elevated stunt ribbons with blue supports
+ringing and paralleling the circuit, a loop-the-loop, a spiral stunt
+tower, orange/blue kerbs and four working launcher boost gates.
+
 Gameplay: 12 karts, 3 laps, 8-track Garuda Cup with championship points,
 drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
 hazards, surface sectors, coins, and 9 items with a spinning roulette —

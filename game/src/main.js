@@ -433,8 +433,8 @@ function drawGLB(model,F,o={}){if(!model)return;
    let r=d[i+6],gg=d[i+7],b=d[i+8];const mode=g.modes[i/10];
    if(tint&&mode){const lum=(r+gg+b)/3;
     if(mode===1){r=tint[0]*(.55+lum);gg=tint[1]*(.55+lum);b=tint[2]*(.55+lum);}
-    else if(mode===2){const k=.88;r=r*(1-k)+tint[0]*lum*1.28*k;
-     gg=gg*(1-k)+tint[1]*lum*1.28*k;b=b*(1-k)+tint[2]*lum*1.28*k;}
+    else if(mode===2){const k=.94;r=r*(1-k)+tint[0]*lum*1.42*k;
+     gg=gg*(1-k)+tint[1]*lum*1.42*k;b=b*(1-k)+tint[2]*lum*1.42*k;}
     else{const k=.60;r=r*(1-k)+tint[0]*(.28+lum*.95)*k;
      gg=gg*(1-k)+tint[1]*(.28+lum*.95)*k;b=b*(1-k)+tint[2]*(.28+lum*.95)*k;}}
    const wp=F.pt(off[0]+x*sc,off[1]+y*sc,off[2]+z*sc),wn=F.nr(nx,ny,nz);
@@ -541,7 +541,7 @@ function reset(){staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shell
  for(let i=0;i<12;i++){const row=Math.floor(i/2),col=i%2;
   racers.push({idx:i,name:NAMES[i],col:COLS[i],skin:SKIN[i%4],s:-row*9-6,lat:col?3.4:-3.4,speed:0,
    skill:.90+rnd()*.14,spin:0,shield:0,lap:1,total:-row*9-6,drift:0,boost:0,item:null,coins:0,
-   wheel:rnd()*6,steerVis:0,roll:0,pitch:0,bob:rnd()*6,prevSpeed:0,slime:0,star:0,rollT:0,pending:null,triple:0,air:0,airY:0,trick:0,gold:0,shrink:0,prevLap:1});}
+   wheel:rnd()*6,steerVis:0,roll:0,pitch:0,bob:rnd()*6,prevSpeed:0,slime:0,star:0,rollT:0,pending:null,triple:0,air:0,airY:0,trick:0,gold:0,shrink:0,prevLap:1,gateCd:0});}
  for(let i=0;i<90;i++)coins.push({s:i/90*trackLen,lat:Math.sin(i*2.7)*4.2,taken:false});
  for(let i=0;i<28;i++)boxes.push({s:(i+.5)/28*trackLen,lat:(i%3-1)*4,taken:0});
  for(let i=0;i<14;i++)pads.push({s:(i+.28)/14*trackLen,lat:(i%3-1)*3.6});
@@ -649,6 +649,11 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
   for(const pu of puddles)if(near(pu,2.8)&&r.shield<=0&&r.star<=0&&r.slime<=0){
    r.slime=1.15;r.speed*=.52;const a=at(r.s,r.lat);burst(a.x,a.y+.5,a.z,[.25,.95,.2],14,8,7,.7,.34);
    if(i===0){showBadge('🟢 SLIME! GRIP GONE');say('SLIME PUDDLE! Steer out!')}}
+  if(r.gateCd>0)r.gateCd-=dt;
+  for(const gf of[.145,.335,.665,.835])if(r.gateCd<=0&&near({s:gf*trackLen,lat:r.lat},3.2,99)){
+   r.gateCd=6;r.boost=Math.max(r.boost,1.35);
+   const a=at(r.s,r.lat);burst(a.x,a.y+1.2,a.z,[1,.55,.08],18,8,7,.7,.36);
+   if(i===0){showBadge('🔥 LAUNCHER BOOST!');say('Launcher gate — stunt boost!');beep(1240,.16)}}
   for(const rp of ramps)if(near(rp,3.4,4.6)&&r.air<=0&&r.speed>18){r.air=.85;
    if(i===0){showBadge('🛫 RAMP! SHIFT = TRICK');say('Airborne! Trick for boost!')}}
   const accel=(r.speed-r.prevSpeed)/Math.max(dt,.001);r.prevSpeed=r.speed;
@@ -939,6 +944,70 @@ function drawAuthoredDetail(T){
 }
 const HOUSECOL2=[[.98,.85,.62],[.75,.90,.98],[.98,.72,.78],[.82,.98,.78],[.98,.92,.98],[1,.80,.55]];
 
+
+/* ===== KELAS STUNT DIE-CAST ORISINAL (patokan kelas Hot Wheels,
+   tanpa nama/aset jiplakan) + KENNEY STYLIZED WAJIB: kart/driver GLB
+   Kenney tetap hero, dinaikkan cat die-cast glossy vivid, ribbon stunt
+   oranye melayang berkanal, loop-the-loop, menara spiral, gerbang
+   launcher boost berfungsi. ===== */
+function ribbon(pts,w,col,wall,closed=true){
+ const n=pts.length,lim=closed?n:n-1;
+ const P=(e,sd,up)=>[e.p[0]+e.side[0]*sd+e.up[0]*up,
+   e.p[1]+e.side[1]*sd+e.up[1]*up,e.p[2]+e.side[2]*sd+e.up[2]*up];
+ for(let i=0;i<lim;i++){const a=pts[i],b=pts[(i+1)%n];
+  quad(ID,P(a,-w/2,0),P(a,w/2,0),P(b,w/2,0),P(b,-w/2,0),col,9);
+  quad(ID,P(a,-w/2,-.55),P(a,w/2,-.55),P(b,w/2,-.55),P(b,-w/2,-.55),shade(col,.55),9);
+  for(const sd of[-1,1]){
+   quad(ID,P(a,sd*w/2,0),P(a,sd*w/2,1.05),P(b,sd*w/2,1.05),P(b,sd*w/2,0),wall,9);
+   quad(ID,P(a,sd*(w/2+.28),1.05),P(a,sd*(w/2-.28),1.05),
+    P(b,sd*(w/2-.28),1.05),P(b,sd*(w/2+.28),1.05),[1,.85,.15],12);}
+  if(i%4===0)quad(ID,P(a,-w/2+.7,.06),P(a,w/2-.7,.06),
+   P(b,w/2-.7,.06),P(b,-w/2+.7,.06),[1,.78,.10],12);}}
+function drawStunt(){
+ const OR=[1,.40,.03],BL=[.04,.32,.95],YL=[1,.82,.10];
+ /* ribbon oranye melayang mengelilingi sirkuit, tiang biru */
+ const ell=[];for(let i=0;i<110;i++){const t=i/110*6.2832;
+  const x=Math.cos(t)*146,z=Math.sin(t)*111,y=24+Math.sin(t*2+1)*6;
+  const tx=-Math.sin(t)*146,tz=Math.cos(t)*111,l=Math.hypot(tx,tz);
+  ell.push({p:[x,y,z],side:[tz/l,0,-tx/l],up:[0,1,0]});}
+ ribbon(ell,9.2,OR,BL);
+ for(let i=0;i<110;i+=9){const e=ell[i];
+  cyl(ID,e.p[0],e.p[1]/2-1.4,e.p[2],.55,e.p[1]+2.8,BL,9,10);
+  sph(ID,e.p[0],e.p[1]-.9,e.p[2],1.25,YL,9);}
+ /* loop-the-loop raksasa di infield */
+ const loop=[],C=[-8,32,-14],U=[.82,0,.57],W=[-.57,0,.82],R=29;
+ for(let i=0;i<72;i++){const t=i/72*6.2832;
+  const rad=[U[0]*Math.cos(t),Math.sin(t),U[2]*Math.cos(t)];
+  loop.push({p:[C[0]+rad[0]*R,C[1]+rad[1]*R,C[2]+rad[2]*R],
+   side:W,up:[-rad[0],-rad[1],-rad[2]]});}
+ ribbon(loop,9.4,OR,BL);
+ for(const sd of[-1,1])cyl(ID,C[0]+W[0]*sd*5.2,13,C[2]+W[2]*sd*5.2,1.0,29,BL,9,12);
+ sph(ID,C[0],C[1]+R+2.2,C[2],2.4,YL,12);
+ /* menara spiral stunt */
+ const spi=[];for(let i=0;i<=90;i++){const t=i/90*6.2832*2.5;
+  const x=62+Math.cos(t)*17,z=58+Math.sin(t)*17,y=5+i/90*42;
+  spi.push({p:[x,y,z],side:[Math.cos(t),0,Math.sin(t)],up:[0,1,0]});}
+ ribbon(spi,6.4,OR,BL,false);
+ cyl(ID,62,23,58,2.2,50,BL,9,16);sph(ID,62,50,58,3.4,YL,12);
+ cone(ID,62,55,58,3.2,7,[.95,.16,.10],9,16);
+ /* ribbon stunt oranye sejajar sirkuit, terlihat di semua frame */
+ const par=[];for(let i=0;i<samples.length;i+=3){const a=samples[i];
+  par.push({p:[a.x-a.nx*15.5,a.y+10.5,a.z-a.nz*15.5],
+   side:[a.nx,0,a.nz],up:[0,1,0]});}
+ ribbon(par,6.2,OR,BL);
+ for(let i=0;i<samples.length;i+=15){const a=samples[i];
+  cyl(ID,a.x-a.nx*15.5,(a.y+10.5)/2-1.2,a.z-a.nz*15.5,.5,a.y+12.9,BL,9,10);}
+ /* gerbang launcher boost di titik balap (berfungsi di update) */
+ for(const f of[.145,.335,.665,.835]){const a=at(trackLen*f,0),
+   F=frame(a.x,a.y,a.z,a.ang);
+  for(const sd of[-1,1]){box(F,sd*9.6,5.4,0,1.5,10.8,1.5,BL,9);
+   box(F,sd*9.6,11.3,0,2.3,1.3,2.3,OR,9);
+   cone(F,sd*9.6,13.6,0,1.15,3.6,YL,12,12);}
+  box(F,0,11.6,0,20.8,2.0,1.1,OR,9);
+  for(let k=0;k<7;k++)box(F,-7.8+k*2.6,11.6,.62,1.5,1.25,.18,
+   k%2?YL:[.95,.16,.10],12,0,0,k%2?.5:-.5);
+  for(let k=0;k<5;k++)sph(F,-5.2+k*2.6,9.9,.4,.5,[1,.55,.08],12);}}
+
 function drawWorld(){const T=TRACKS[trackIdx];seed=100+trackIdx*77;
  /* langit: dome gradient + matahari */
  for(let i=0;i<10;i++){const y0=-30+i*34;
@@ -983,8 +1052,8 @@ function drawWorld(){const T=TRACKS[trackIdx];seed=100+trackIdx*77;
    quad(ID,P(a,wl-.85,.015),P(a,wl+.85,.015),P(b,wl+.85,.015),P(b,wl-.85,.015),
     shade(SURF[sec][0],.84),SURF[sec][1]);
   for(const el of[-7.15,7.15])
-   quad(ID,P(a,el-.22,.03),P(a,el+.22,.03),P(b,el+.22,.03),P(b,el-.22,.03),[.96,.96,.94],8);
-  const kerb=Math.floor(i/6)%2?[.95,.12,.10]:[.97,.97,.97];
+   quad(ID,P(a,el-.22,.03),P(a,el+.22,.03),P(b,el+.22,.03),P(b,el-.22,.03),[1,.48,.06],9);
+  const kerb=Math.floor(i/6)%2?[1,.42,.04]:[.05,.34,.96];
   quad(ID,P(a,-8.7,.02),P(a,-7.6,.02),P(b,-7.6,.02),P(b,-8.7,.02),kerb,8);
   quad(ID,P(a,7.6,.02),P(a,8.7,.02),P(b,8.7,.02),P(b,7.6,.02),kerb,8);
   if(Math.floor(i/8)%2===0&&sec!==6)
@@ -1073,7 +1142,7 @@ function drawWorld(){const T=TRACKS[trackIdx];seed=100+trackIdx*77;
   const hx=Math.cos(a)*r,hz=Math.sin(a)*r;
   const hy=-2.7+Math.pow(Math.max(0,(r-185)/90),1.6)*16;
   if(i%3)roundTree(hx,hy-1,hz,1+rnd()*1.1);else pine(hx,hy-1,hz,1+rnd());}
- drawAuthoredDetail(T);
+ drawStunt();drawAuthoredDetail(T);
  /* boost pads + slime hazard + item boxes + koin */
  for(const pd of pads){if(sector(pd.s)===6)continue;const a=at(pd.s,pd.lat),F=frame(a.x,a.y+.07,a.z,a.ang);
   box(F,0,0,0,4.6,.14,5.4,[.12,.85,.30],12);
@@ -1243,6 +1312,9 @@ function drawKart(r){const a=at(r.s,r.lat);
  if(glbKart){ /* HERO MODEL GLTF STUDIO (Kenney CC0): kart+driver+roda GLB,
     roda berputar/belok, cat+karakter recolor warna racer, clearcoat PBR */
   drawGLB(glbKart,F,{scale:2.62,offset:[0,0,.05],tint:C,spin:r.wheel,steer:r.steerVis*.45,charScale:.80});
+  /* die-cast stunt: spoiler oranye + sirip api orisinal di Kenney kart */
+  box(F,0,1.48,-1.78,1.45,.13,.42,[.92,.32,.02],8,0,0,-.14);
+  for(const sd of[-1,1])box(F,sd*.58,1.22,-1.74,.13,.44,.36,[.05,.34,.96],9);
   /* syal berkibar di leher driver GLB */
   cyl(F,0,2.28,-.28,.42,.24,[1,.82,.12],14,14,'y',.48);
   for(let i=0;i<7;i++){const w=Math.sin(now*9-i*.9+r.bob)*.16;
