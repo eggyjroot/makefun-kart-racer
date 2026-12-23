@@ -189,3 +189,15 @@ proven, not claimed: live weather ambience (rain/storm/fog noise through a
 weather-tracked filter) joins engine/drift/item synthesis, and an offline
 render proof (window.__audioProof) measures real samples — peak ~0.23,
 RMS ~0.058, ~98.7% nonzero — printed in-frame in every screenshot.
+
+Pro-gamer recheck pass: boost/offroad speed now decays back to the
+surface top speed instead of floating above it forever; holding W
+through the countdown earns a real rocket start; triple shells can be
+fired one by one with SPACE; held keys no longer re-toggle
+pause/camera/garage (key-repeat guard) and arrows/space never scroll
+the page; item-box ticker no longer names a null item during the
+roulette; coins cap at 20/20; finish line reports survivors, not 12.
+Shot 2 staging moved so the Guardian Dive wing reads behind the hero,
+and the debug audio-proof line left the HUD (proof still measured in
+console: peak ~0.22-0.25, RMS ~0.057, ~98.7% nonzero; TEX 10/10,
+GLB 10/10, zero JS errors). Fresh renders 252/249/234/254 KiB.

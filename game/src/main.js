@@ -731,7 +731,7 @@ function knockout(n){
   showBadge('☠ KNOCKED OUT!');beep(160,.5);return}
  showBadge('☠ KNOCKOUT! OUT: '+names.toUpperCase());
  say(`KNOCKOUT CUT! ${names} eliminated — ${aliveN()} karts survive!`);beep(240,.35)}
-const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;ensureAudio();
+const keys={};addEventListener('keydown',e=>{const kk=e.key.toLowerCase();keys[kk]=true;ensureAudio();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(kk))e.preventDefault();if(e.repeat)return; /* tahan tombol tidak men-toggle pause/kamera/garasi berulang */
  if(e.key>='1'&&e.key<='8'){trackIdx=+e.key-1;reset()}
  if(e.key.toLowerCase()==='p'){paused=!paused;showBadge(paused?'⏸ PAUSED':'▶ RESUME')}
  if(e.key.toLowerCase()==='m'){muted=!muted;if(audioMaster)audioMaster.gain.value=muted?0:.9;showBadge(muted?'🔇 SOUND OFF':'🔊 SOUND ON')}
@@ -756,7 +756,7 @@ const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;ensu
   if(k==='o')garage.decal=(garage.decal+1)%3;
   if('jkuio'.includes(k)){saveGarage();garageHud();beep(980,.09);
    say('Garage: '+PAINTNAMES[garage.paint]+' paint, '+['low','GT wing','dragon'][garage.spoiler]+' spoiler fitted!');}}
- if([' ','arrowup','arrowdown'].includes(e.key.toLowerCase()))e.preventDefault();});
+});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const ITEMS=['MUSHROOM','GOLD','SHELL','TRIPLE','BANANA','BOMB','SHIELD','STAR','LIGHTNING'];
 const ITEMICON={MUSHROOM:'🍄',GOLD:'🌟',SHELL:'🐚',TRIPLE:'🐚🐚🐚',BANANA:'🍌',BOMB:'💣',SHIELD:'🛡',STAR:'⭐',LIGHTNING:'⚡'};
@@ -951,7 +951,11 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
  if(state==='count'){countT-=dt;$('center').textContent=countT>0.6?Math.ceil(countT-0.6):'GO!';
   if(countT<=0){state='race';$('center').textContent='GO!';
    $('center').className='go';setTimeout(()=>{$('center').textContent='';$('center').className=''},950);
-   showBadge('🏁 GO! GO! GO!');say('GO! Rocket start away from the line!');sfx('go')}return}
+   const rocket=keys['arrowup']||keys['w'];
+   if(rocket){p.boost=Math.max(p.boost,1.15);p.speed=Math.max(p.speed,13)}
+   showBadge(rocket?'🚀 ROCKET START!':'🏁 GO! GO! GO!');
+   say(rocket?'ROCKET START! Perfect launch off the line!':'GO! Hold W through the countdown for a rocket start!');
+   sfx('go')}return}
  if(state!=='race')return;raceT+=dt;commentT-=dt;
  if(showT>0){showT-=dt;if(showT<=0){showCombo=0;comboHud()}}
  if(showtime>0){showtime-=dt;racers[0].boost=Math.max(racers[0].boost,.8);
@@ -1013,9 +1017,10 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    const left=keys['arrowleft']||keys['a'],right=keys['arrowright']||keys['d'];
    const drift=keys['shift'];
    /* throttle/brake jerk-limited: akselerasi di-damp, nol sentakan */
-   const wantAcc=down?-26:up?23*(1-clamp(r.speed/Math.max(top,1),0,1)*.5):-7;
+   const over=r.speed>top?-(r.speed-top)*2.6:0; /* boost habis/offroad: kecepatan turun wajar ke top, tidak melayang selamanya */
+   const wantAcc=(down?-26:up?23*(1-clamp(r.speed/Math.max(top,1),0,1)*.5):-7)+over;
    r.accelS=damp(r.accelS,wantAcc,5.5,dt);
-   r.speed=clamp(r.speed+r.accelS*dt,down?-6:0,Math.max(top,r.speed));
+   r.speed=clamp(r.speed+r.accelS*dt,down?-6:0,Math.max(top+16,r.speed));
    if(!up&&!down&&r.speed<.4)r.speed=damp(r.speed,0,8,dt);
    const steer=(left?-1:0)+(right?1:0);
    r.steerVis=damp(r.steerVis,steer,steer?8.5:11,dt); /* setir luwes */
@@ -1049,7 +1054,10 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    profile.samples++;
    profile.drift+=(r.drift>.3?1:0);profile.side+=Math.sign(r.lat);
    if(r.air>0)profile.air++;
-   if(keys[' ']){useItem(r);profile.item++;keys[' ']=false}
+   if(keys[' ']){if(r.item){useItem(r);profile.item++}
+    else if(r.triple>0){r.triple--;shells.push({s:r.s+5,lat:r.lat,speed:r.speed+36,owner:r,spin:0});
+     showBadge('🐚 SHELL FIRED · ×'+r.triple+' LEFT');sfx('shell');profile.item++}
+    keys[' ']=false}
   }else{const rubber=1+clamp((p.total-r.total)/900,-.06,.09);
    /* AI ADAPTIF: rival membaca profil gaya pemain dan melawannya */
    const pf=profile.samples>240?{drift:profile.drift/profile.samples,
@@ -1165,10 +1173,10 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
     const a=at(r.s,r.lat);for(const c of COLS)burst(a.x,a.y+7,a.z,c,16,12,10,1.2,.36);beep(1180,.35);knockout(3)}
    else showBadge('⏱ LAP '+fmt(lastLapT)+' · BEST '+fmt(bestLap));
    $('cup').textContent=`GARUDA CROSS-CUP · ${biome?biome.name:TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;beep(1040,.15)}
-  for(const c of coins)if(!c.taken&&near(c,2.4,2.1)){c.taken=true;r.coins++;if(r===p){sfx('coin');r.mood=1;r.moodT=Math.max(r.moodT||0,.9)}
+  for(const c of coins)if(!c.taken&&near(c,2.4,2.1)){c.taken=true;r.coins=Math.min(20,r.coins+1);if(r===p){sfx('coin');r.mood=1;r.moodT=Math.max(r.moodT||0,.9)}
    if(i===0){showBadge('🪙 COIN '+r.coins+'/20');say(`Coin ${r.coins} — top speed rising!`)}}
   for(const b of boxes)if(b.taken<=0&&near(b,2.7,2.5)&&!r.item){b.taken=5;giveItem(r,pos);
-   if(i===0)say(`Item box: ${r.item}! Press SPACE.`)}
+   if(i===0)say('Item roulette spinning… SPACE when it lands!')}
   if(r.boost>0){const a=at(r.s-2.2,r.lat);
    burst(a.x,a.y+.7,a.z,r.star>0?[1,.85,.2]:[.35,.8,1],2,2.5,2,.4,.36)}
   if(i===0&&r.drift>.3&&Math.random()<dt*30){const a=at(r.s-1.8,r.lat);
@@ -1199,7 +1207,7 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
   const PTS=[15,12,10,9,8,7,6,5,4,3,2,1];
   [...racers].sort((a,b)=>b.total-a.total).forEach((r,i)=>cupPts[racers.indexOf(r)]+=PTS[i]);
   $('center').textContent=`P${pos}`;
-  p.mood=pos<=3?1:-1;p.moodT=9;for(const r of racers)if(r!==p){r.mood=pos<=3?-1:1;r.moodT=9}sfx(pos<=3?'fanfare':'lose');say(`🏆 Finished P${pos} of 12 in ${fmt(raceT)} · +${PTS[pos-1]} cup pts (total ${cupPts[0]}) · best lap ${bestLap?fmt(bestLap):'—'} · ENTER = next cup track`);beep(1320,.3);}
+  p.mood=pos<=3?1:-1;p.moodT=9;for(const r of racers)if(r!==p){r.mood=pos<=3?-1:1;r.moodT=9}sfx(pos<=3?'fanfare':'lose');say(`🏆 Finished P${pos} of ${aliveN()} survivors in ${fmt(raceT)} · +${PTS[pos-1]} cup pts (total ${cupPts[0]}) · best lap ${bestLap?fmt(bestLap):'—'} · ENTER = next cup track`);beep(1320,.3);}
  const pos=[...racers].sort((a,b)=>b.total-a.total).indexOf(p)+1;
  $('pos').innerHTML=`${pos}<span>/${aliveN()}</span>`;$('lap').textContent=`LAP ${p.lap}/3`;
  $('time').textContent=fmt(raceT);$('kmh').textContent=Math.round(Math.abs(p.speed)*3.6);
@@ -2371,7 +2379,7 @@ function drawKart(r){const a=at(r.s,r.lat);
   sph(F,Math.cos(a)*2.2,1.9+Math.sin(now*7+i)*.3,Math.sin(a)*2.2,.2,[1,.78,.08],8);}}
 /* ---- staging screenshot: fitur dibuktikan di frame ---- */
 function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
- guardianDs=[-58,-26,-74,-28,26][SHOT-1]||-58;guardianLat=[15,-21,19,15,14][SHOT-1]||15;guardianDy=[0,-6,0,0,0][SHOT-1]||0;
+ guardianDs=[-58,-34,-74,-28,26][SHOT-1]||-58;guardianLat=[15,-10,19,15,14][SHOT-1]||15;guardianDy=[0,-5,0,0,0][SHOT-1]||0;
  const P=racers[0];
  const place=(r,ds,lat,sp)=>{r.s=P.s+ds;r.total=P.total+ds;r.lat=lat;r.speed=sp};
  if(SHOT===1){setPhase(1);camMode=1;P.s=36;P.total=P.s+trackLen;P.lat=-2;P.speed=31;P.drift=.62;P.item='SHELL';P.coins=7;P.lap=2;
@@ -2455,8 +2463,8 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   burst(a.x,a.y+.32+((i*13)%10)/26,a.z,i%5?[.55,.57,.62]:[1,.78,.18],1,1.8,1.0,1.4,.12)}
  for(let i=0;i<10;i++){const a=at(P.s-2.2-i*.7,P.lat+(i%2?1.25:-1.25));
   burst(a.x,a.y+.32,a.z,SHOT===2?[.75,.3,1]:[.45,.85,1],1,1.8,1.2,1.2,.11)}
- if(window.__audioProof)window.__audioProof().then(r=>{
-  $('controls').textContent='🔊 AUDIO PROOF peak '+r.peak+' · RMS '+r.rms+' · '+r.nonzeroPct+'% samples · engine+rain+guardian screech · M mute'});}
+ if(window.__audioProof)window.__audioProof(); /* bukti audio terukur di console, HUD tetap bersih kelas gamer */
+ $('controls').textContent='W drive · A/D steer · SHIFT drift · SPACE item · Q/E dash · C camera · M mute';}
 /* ---- render + kamera dinamis ---- */
 let staticVerts=null;
 let camPos=[0,14,-30],camLook=[0,2,0],fovS=1.05,shakeS=0;
