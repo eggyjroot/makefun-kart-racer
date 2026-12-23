@@ -353,7 +353,6 @@ export const COMMENTARY=[
 "The sky-ring slalom separates brave gliders from the rest!",
 "Propeller humming, wings level, ring dead ahead!",
 "Combo boost stacked — the landing will be explosive!",
-,
 "The Garuda Guardian sweeps overhead and the feather gate glows gold!",
 "Thread the feather gate and the Guardian grants a golden surge!",
 "Wings over the circuit as the knockout duel reaches fever pitch!",
@@ -365,5 +364,19 @@ export const COMMENTARY=[
 "The Guardian circles the final lap like a living trophy!",
 "Coins rain from the feather gate as the boost ignites!",
 "Every survivor can feel the Guardian watching the duel!",
-"The golden escort leads them home under beating wings!"
+"The golden escort leads them home under beating wings!",
+"SHOWTIME combo climbing — every stylish action feeds the multiplier!",
+"Drift, trick, ring, feather — chain them all for the golden surge!",
+"Combo times five and the whole circuit turns to confetti!",
+"The crowd is on its feet for this showtime run!",
+"Helmet stripes and scarves blur past — every rival has a signature!",
+"Sinta the Hunter is stalking the leader through the spray!",
+"Bimo the Drifter hangs it sideways longer than anyone dares!",
+"Ayu the Wall parks it on the apex and dares you to pass!",
+"Raka the Brawler is throwing elbows in the knockout zone!",
+"Near-miss overtake — that feeds the showtime meter!",
+"Tire smoke pours off the drift as the combo window ticks down!",
+"Golden boost, feather gate armed — showtime is fully lit!",
+"Style is speed in the Garuda Cross-Cup — chain or fall behind!",
+"One more stylish action and the multiplier maxes out!"
 ];

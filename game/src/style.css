@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#4db2f5;font-family:"A
  font-size:20px;color:#fff;background:linear-gradient(90deg,#ff5a2a,#ffb300);
  border:3px solid #fff;border-radius:999px;padding:6px 22px;opacity:0;
  transition:opacity .25s;box-shadow:0 6px 0 rgba(0,10,30,.35);white-space:nowrap}
-#speed{position:absolute;right:26px;bottom:22px;text-align:right}
+#speed{position:absolute;right:26px;bottom:108px;text-align:right}
 #kmh{font-size:66px;line-height:.92;color:#fff;-webkit-text-stroke:2px rgba(0,40,90,.7);
  font-variant-numeric:tabular-nums}
 #speed span{font-size:21px;margin-left:5px}
@@ -85,5 +85,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#4db2f5;font-family:"A
 #stand .out{opacity:.5;text-decoration:line-through;font-size:11.5px}
 #stand .danger{color:#ff7a6b}
 
+#combo{position:absolute;top:19%;left:50%;transform:translateX(-50%) scale(.9);
+ font-size:17px;letter-spacing:1px;color:#ffe9a8;opacity:0;white-space:nowrap;
+ background:linear-gradient(90deg,rgba(90,20,120,.88),rgba(200,60,10,.88),rgba(255,170,0,.88));
+ border:2px solid rgba(255,255,255,.9);border-radius:999px;padding:5px 20px;
+ box-shadow:0 8px 22px rgba(80,10,60,.5),inset 0 1px 0 rgba(255,255,255,.6);
+ transition:opacity .3s cubic-bezier(.22,1,.36,1),transform .3s cubic-bezier(.22,1,.36,1)}
+#combo.on{opacity:1;transform:translateX(-50%) scale(1)}
 #stand{max-width:216px}
 #stand .out{white-space:normal;word-break:break-word;line-height:1.35}

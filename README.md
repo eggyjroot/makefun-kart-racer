@@ -73,3 +73,20 @@ dragonfruit, banana, pear) dress the grass outside the fence; the green
 shell staged on the racing surface in shot 3 — which read as a small
 tree on the road — was removed and replaced by a fruit stand outside
 the road.
+
+Garuda Showtime (next big-leap round, all aspects): a style-combo system
+chains drift turbos, air tricks, sky rings, feather gates, launchers,
+rail grinds and overtakes inside a 4-second window into a x1-x8
+multiplier — x5 triggers SHOWTIME (golden surge, confetti, bonus coins,
+feather gate re-armed ahead), with a broadcast combo chip on the HUD.
+Every rival now has a personality (Sinta the Hunter, Bimo the Drifter,
+Ayu the Wall, Raka the Brawler and more) driving its racing line, drift
+style and item aggression, and every driver wears a signature helmet,
+stripe and scarf in racer colours over the Kenney kart, with
+authored kart detail (nose stripe, headlights, taillights, number
+roundels, chrome exhausts, colour antenna flag). Graphics gain cinematic
+rim/backlight, fill bounce and specular anti-aliasing; drift tire smoke
+joins the particle life. Neatness pass: triple-shell orbit and shield
+rings slimmed so they never cover the hero, the staged banana moved off
+the racing line, and the Guardian reshaped with a swept crest, pointed
+beak, wider layered wings and a fan tail. 380 lines of commentary.
