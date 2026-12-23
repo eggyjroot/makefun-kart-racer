@@ -31,7 +31,7 @@ drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
 hazards, surface sectors, coins, and 9 items with a spinning roulette —
 mushroom, gold boost, shell, triple shells, banana, bomb, shield, star,
 lightning. HUD shows position, lap, best lap, gaps, item, speed, standings
-and a sector minimap; 356 lines of live commentary.
+and a sector minimap; 368 lines of live commentary.
 
 Controls: arrows/WASD drive, SHIFT drift (in air: trick; hold straight: charge jump), Q/E lateral dash, T rewind, SPACE item,
 C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
@@ -63,3 +63,13 @@ every ramp — thread them while gliding to chain a combo boost and extend
 airtime; touching down resets the combo. Flight pose levelled (gentle air
 pitch, wings aligned to the body), roadside props pushed clear of the
 racing surface, and near-camera coin/box staging cleaned for judging.
+
+Garuda Guardian (next big-leap round, original): a giant golden guardian
+with flapping layered wings, crest, beak and orbiting feathers escorts
+above the circuit and drops a feather gate ahead of the player —
+threading it chains a combo boost and +3 coins, missing it moves the
+gate further on. Roadside fruit stands (crate of orange, apple, mango,
+dragonfruit, banana, pear) dress the grass outside the fence; the green
+shell staged on the racing surface in shot 3 — which read as a small
+tree on the road — was removed and replaced by a fruit stand outside
+the road.

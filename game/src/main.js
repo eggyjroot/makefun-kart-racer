@@ -595,13 +595,14 @@ let state='count',countT=3.6,raceT=0,camMode=0,commentIdx=0,commentT=0,finished=
 let badge='',badgeT=0,slipOn=false;
 let cupPts=new Array(12).fill(0),bestLap=0,lapStart=0,lastLapT=0,sectorT=[0,0,0],paused=false,muted=false,diff=1;
 let ramps=[],bombs=[],audioCtx=null,koCount=0,rings=[],ringCombo=0;
+let featherGate={s:180,lat:0},featherCombo=0; /* GARUDA GUARDIAN */
 const aliveN=()=>racers.filter(r=>!r.out).length;
 const SHOT=+new URLSearchParams(location.search).get('shot')||0;
 function reset(){staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shells=[];bananas=[];pads=[];puddles=[];parts=[];
  state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];koCount=0;phase=0;biome=null;weather='clear';history=[];dashReq=0;rewindReq=false;
  ramps=[.16,.36,.58,.79].map(f=>({s:f*trackLen,lat:0}));
  /* SKY RINGS glide slalom: cincin udara sesudah tiap ramp, combo boost */
- rings=[];ringCombo=0;for(const f of[.16,.36,.58,.79])for(let k=0;k<3;k++)
+ rings=[];ringCombo=0;featherGate={s:trackLen*.22,lat:0};featherCombo=0;for(const f of[.16,.36,.58,.79])for(let k=0;k<3;k++)
   rings.push({s:(f+.018+k*.021)*trackLen,lat:[-2.6,2.4,-.4][k],cd:0});
  for(let i=0;i<12;i++){const row=Math.floor(i/2),col=i%2;
   racers.push({idx:i,name:NAMES[i],col:COLS[i],skin:SKIN[i%4],s:-row*9-6,lat:col?3.4:-3.4,speed:0,
@@ -805,6 +806,21 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
     showBadge('⭕ SKY RING ×'+ringCombo+' COMBO BOOST!');
     say('Sky ring threaded — glide combo x'+ringCombo+'!');beep(1180+ringCombo*90,.18)}}
   if(i===0&&r.air<=0)ringCombo=0;
+  /* GARUDA GUARDIAN feather gate: gerbang bulu emas yang dijatuhkan
+     guardian di depan pemain — tembus tengah = boost + 3 koin +
+     combo, meleset = gerbang pindah lebih jauh. Orisinal. */
+  if(i===0){const ds=((featherGate.s-r.s)%trackLen+trackLen)%trackLen;
+   if(ds<3.2&&Math.abs(r.lat-featherGate.lat)<3.4){featherCombo++;
+    r.boost=Math.max(r.boost,1.15+featherCombo*.25);r.coins=Math.min(20,r.coins+3);
+    const a=at(featherGate.s,featherGate.lat);
+    burst(a.x,a.y+3.2,a.z,[1,.82,.15],30,9,8,.9,.4);
+    burst(a.x,a.y+3.2,a.z,[1,.45,.08],18,7,7,.8,.34);
+    showBadge('🦅 FEATHER GATE ×'+featherCombo+' · +3 COINS!');
+    say('Garuda Guardian feather gate threaded — combo x'+featherCombo+'!');
+    beep(1320+featherCombo*70,.2);
+    featherGate={s:r.s+150+Math.random()*70,lat:(Math.random()*2-1)*4.2};}
+   else if(ds>trackLen-24){featherCombo=0;
+    featherGate={s:r.s+150+Math.random()*70,lat:(Math.random()*2-1)*4.2};}}
   const accel=(r.speed-r.prevSpeed)/Math.max(dt,.001);r.prevSpeed=r.speed;
   r.roll=damp(r.roll,-r.steerVis*.34-r.latVel*.014-(r.drift>.1?r.steerVis*.30:0),6.2,dt);
   r.pitch=damp(r.pitch,clamp(-accel*.0055+(r.boost>0?.09:0),-.15,.19),5.2,dt);
@@ -927,6 +943,30 @@ function bush(x,y,z,s){disc(ID,x+.5,y+.05,z+.4,2*s,[.10,.40,.14],2);
 function mushroom(x,y,z,s){cyl(ID,x,y+.8*s,z,.5*s,1.6*s,[.98,.92,.82],14,12);
  sph(ID,x,y+1.7*s,z,1.45*s,[.92,.16,.16],9,.55);
  for(let i=0;i<5;i++)sph(ID,x+(rnd()-.5)*1.8*s,y+2.15*s,z+(rnd()-.5)*1.8*s,.28*s,[1,1,1],12,.5);}
+/* PROP BUAH ORISINAL di luar jalan (pengganti objek hijau kayak pohon
+   kecil di jalan pada gambar 3 — aslinya shell item hijau-putih staged
+   di permukaan balap): crate kayu berisi mangga/apel/jeruk/buah
+   naga/pisang, selalu di rumput luar pagar (|lat|>=15, jalan |lat|<9.5,
+   pagar 10.6), terbaca buah dari jauh, bukan pohon/semak. */
+function fruitStand(x,y,z,ry,sc=1){const F=frame(x,y,z,ry,0,0,sc);
+ disc(F,0,.06,0,3.4,[.10,.40,.14],2);
+ for(const sd of[-1,1]){box(F,sd*2.35,.75,0,.32,1.5,3.1,WOOD,5);
+  box(F,0,.75,sd*1.45,5.0,1.5,.32,shade(WOOD,1.12),5);}
+ for(let i=-2;i<=2;i++)box(F,i*1.05,.32,0,.82,.22,2.9,shade(WOOD,.82),5);
+ box(F,0,1.62,0,5.15,.30,3.25,shade(WOOD,1.25),5);
+ const fruit=(fx,fz,r,col,leaf=true)=>{sph(F,fx,1.95+r*.72,fz,r,col,14,.92);
+  cyl(F,fx,2.02+r*1.55,fz,.09,.55,[.35,.22,.10],5,8);
+  if(leaf)sph(F,fx+.34,2.18+r*1.55,fz,.34,[.16,.62,.22],10,.32,1.25,.55);};
+ fruit(-1.75,-.75,.78,[1,.48,.06]);          /* jeruk */
+ fruit(-.55,.72,.72,[.92,.10,.14]);          /* apel merah */
+ fruit(.72,-.72,.80,[1,.72,.10]);            /* mangga */
+ fruit(1.82,.68,.74,[.98,.20,.48]);          /* buah naga */
+ for(let i=0;i<5;i++){const a=i/5*6.2832;   /* sisik hijau buah naga */
+  cone(F,1.82+Math.cos(a)*.62,2.55,0.68+Math.sin(a)*.62,.20,.62,[.25,.75,.28],10,10);}
+ for(let i=0;i<4;i++)                        /* pisang melengkung */
+  sph(F,-.15+i*.34,2.95-Math.abs(i-1.5)*.16,-.95,.34,[1,.86,.12],14,.72,1.25,.72);
+ fruit(.15,.05,.66,[.55,.85,.18]);           /* pir hijau muda, jelas buah */
+}
 function palm(x,y,z,s,lean){const F=frame(x,y,z,rnd()*6.3);
  let px=0,pz=0;for(let i=0;i<5;i++){const t=i/5;
   cyl(F,px,1.1+i*1.9,pz,.42-.05*i,2.1,shade(WOOD,.9+.15*t),5,10,'y',.36-.05*i);
@@ -1269,6 +1309,12 @@ function drawWorld(){const T=curT();seed=100+trackIdx*77;
    drawGLB(GLB_MODELS.bill,frame(a.x,groundY(a.x,a.z),a.z,a.ang+(sd>0?Math.PI:0)),
     {scale:10});}}
  fenceRun(trackLen*.60,1);fenceRun(trackLen*.60,-1);fenceRun(trackLen*.34,1);
+ /* stan buah luar jalan: |lat|=15.5 (rumput luar pagar), termasuk
+    tepat di sisi gambar 3 (s=.624, lat negatif) menggantikan shell
+    hijau staged di jalan yang terbaca pohon kecil */
+ for(const[sf,sd]of[[.075,-1],[.285,1],[.505,-1],[.624,-1],[.815,1],[.945,-1]]){
+  const a=at(trackLen*sf,sd*13.6);
+  fruitStand(a.x,groundY(a.x,a.z)-.12,a.z,a.ang+(sd>0?Math.PI:0),1.32);}
  /* authored circuit furniture: billboard, tire wall, guardrail, gantry */
  billboard(trackLen*.10,-1,[.92,.14,.10],[1,.72,.10]);
  billboard(trackLen*.22,1,[.08,.45,.98],[.10,.85,.90]);
@@ -1461,6 +1507,39 @@ function drawRails(){
    if(Math.round(d/3.1)%4===0)cyl(ID,a.x,a.y+.6,a.z,.14,1.25,[.12,.35,.85],9,8);}
 }
 function drawDynamicRest(){
+ /* GARUDA GUARDIAN (temuan besar orisinal): pengawal emas raksasa
+    bersayap mengepak mengawal di atas-belakang pemain, menjatuhkan
+    feather gate di depan. Badan/kepala/paruh/mahkota/sayap beruas/
+    ekor berlapis — terbaca siluet garuda dari jauh, bukan prop kotak. */
+ {const p=racers[0],ga=at(p.s-44,10+Math.sin(now*.32)*4);
+  const flap=Math.sin(now*3.4)*.42,bob=Math.sin(now*1.7)*.8;
+  const F=frame(ga.x,ga.y+12+bob,ga.z,ga.ang,Math.sin(now*.32)*.10,0,1.38);
+  const GOLD=[1,.72,.12],GOLD2=[1,.55,.06],CREAM=[1,.93,.78],RED=[.85,.16,.12];
+  sph(F,0,0,0,2.15,GOLD,14,.82,.78,1.55);                 /* badan */
+  sph(F,0,-.55,.55,1.55,CREAM,14,.72,.72,1.25);           /* dada krem */
+  sph(F,0,1.55,2.55,1.18,CREAM,14,.95);                   /* kepala */
+  cone(F,0,.95,3.55,.62,1.75,[1,.62,.08],12,14);          /* paruh (cone ke +y, dimiringkan via posisi) */
+  sph(F,0,1.15,3.95,.42,[1,.62,.08],12,.8,.8,1.5);
+  for(let i=-2;i<=2;i++)cone(F,i*.42,2.55,2.15-Math.abs(i)*.22,.30,1.55-Math.abs(i)*.28,RED,12,10); /* mahkota */
+  for(const sd of[-1,1]){sph(F,sd*.62,1.85,3.35,.20,[.08,.08,.12],8); /* mata */
+   for(let w=0;w<4;w++){const lift=flap*(1+w*.38);
+    sph(F,sd*(2.1+w*1.85),.75+lift+w*.30,-.25-w*.55,1.55-w*.18,
+     w%2?GOLD2:GOLD,14,.30,1.35,.78);}                     /* sayap beruas mengepak */
+   cyl(F,sd*.85,-2.15,.45,.20,1.7,GOLD2,12,8);             /* kaki */
+   for(let tI=-1;tI<=1;tI++)cone(F,sd*.85+tI*.34,-3.25,.75,.16,.75,[1,.62,.08],12,8);}
+  for(let i=-3;i<=3;i++)sph(F,i*.62,-.25,-3.35-Math.abs(i)*-.18,1.05,
+   i%2?RED:GOLD2,14,.26,.62,1.65);                        /* ekor berlapis */
+  torus(F,0,3.35,2.55,.95,.13,GOLD,16);                   /* halo mahkota */
+  for(let i=0;i<10;i++){const a=now*2.1+i/10*6.2832;      /* bulu emas mengorbit */
+   sph(F,Math.cos(a)*4.6,-1.6+Math.sin(now*2.6+i)*.7,Math.sin(a)*4.6,.30,GOLD,12,.45,.8,1.6);}}
+ /* FEATHER GATE: cincin bulu emas di depan pemain */
+ {const a=at(featherGate.s,featherGate.lat);
+  const ahead=((featherGate.s-racers[0].s)%trackLen+trackLen)%trackLen;
+  if(ahead<190){const F=frame(a.x,a.y+3.3+Math.sin(now*2.4)*.25,a.z,a.ang);
+   torus(F,0,0,0,3.35,.30,[1,.78,.10],16);
+   torus(F,0,0,0,2.80,.14,[1,.95,.65],16,now*1.4);
+   for(let i=0;i<12;i++){const t=now*1.8+i/12*6.2832;
+    sph(F,Math.cos(t)*3.35,Math.sin(t)*3.35,0,.36,i%2?[1,.55,.08]:[1,.88,.25],12,.5,.8,1.7);}}}
  /* GERBANG WARP kembar di garis start: kiri VOLCANO oranye, kanan NEON cyan */
  for(const[sd,col]of[[-1,[1,.45,.06]],[1,[.10,.85,1]]]){
   const a=at(0,sd*4.4),F=frame(a.x,a.y+5.4,a.z,a.ang);
@@ -1768,7 +1847,9 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
  if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=29;P.shield=6;
   P.item='SHIELD';P.coins=15;P.lap=3;P.steerVis=-.30;P.yawVis=.07;P.roll=.12;
   racers.forEach((r,i)=>{if(i)place(r,i<=3?18+i*6:-4-i*3.6,(i%3-1)*4.4,27)});
-  shells.push({s:P.s+5,lat:-4.6,speed:40,owner:racers[3],spin:1});P.triple=0;
+  /* shell hijau TIDAK staged di jalan lagi (terbaca pohon kecil hijau
+     oleh jroot) — diganti stan buah luar jalan di s=.624 lat=-13.6 */
+  P.triple=0;
   bananas.push({s:P.s-9.5,lat:4.2});puddles[0].s=P.s-8;puddles[0].lat=-3.2;bombs.push({s:P.s+12,lat:5.6,t:9,owner:racers[2]});bestLap=63.87;
   [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
   say('GOLDEN SUMMIT FINAL — knockout duel, only 6 survive, fireworks!');
@@ -1778,8 +1859,8 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   racers.forEach((r,i)=>{if(i)place(r,-6-i*4.5,(i%3-1)*4.2,28)});
   racers[3].shrink=4;racers[4].shrink=4;bestLap=62.54;cupPts[0]=42;
   [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
-  say('LIGHTNING shrunk the rivals — STAR POWER, P1, final lap, cup on the line!');
-  showBadge('⚡ LIGHTNING + ⭐ STAR · 📷 HERO');}
+  featherGate={s:P.s+34,lat:0};say('GARUDA GUARDIAN escorts the leader — feather gate ahead, STAR POWER, P1!');
+  showBadge('🦅 GARUDA GUARDIAN + ⭐ STAR · P1');}
  coins.forEach(c=>{const d=((c.s-P.s)%trackLen+trackLen)%trackLen;
   if(SHOT===2?(d>trackLen-18||d<14):(d<42||d>trackLen-30))c.taken=true});
  boxes.forEach(b=>{const d=((b.s-P.s)%trackLen+trackLen)%trackLen;

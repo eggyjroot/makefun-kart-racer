@@ -353,4 +353,17 @@ export const COMMENTARY=[
 "The sky-ring slalom separates brave gliders from the rest!",
 "Propeller humming, wings level, ring dead ahead!",
 "Combo boost stacked — the landing will be explosive!",
+,
+"The Garuda Guardian sweeps overhead and the feather gate glows gold!",
+"Thread the feather gate and the Guardian grants a golden surge!",
+"Wings over the circuit as the knockout duel reaches fever pitch!",
+"The Guardian drops another feather gate right on the racing line!",
+"Golden feathers scatter as the leader threads the gate clean!",
+"The escort of the Garuda turns every lap into a ceremony!",
+"Feather combo rising and the crowd rises with the Guardian!",
+"A shadow of great wings crosses the apex at full speed!",
+"The Guardian circles the final lap like a living trophy!",
+"Coins rain from the feather gate as the boost ignites!",
+"Every survivor can feel the Guardian watching the duel!",
+"The golden escort leads them home under beating wings!"
 ];
