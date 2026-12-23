@@ -152,3 +152,10 @@ photo-mode frame corners inset clear of HUD panels and text; speed label
 gets a dark pill so it reads on bright backgrounds; standings OUT line
 brighter without strikethrough; controls bar fully readable. Fresh renders
 (no stale cache) 222/248/224/248 KiB, dossier kit rc=0.
+
+Heavy rain pass: downpour in two layers (950 streaks in rain, 1,500 in
+storm — far thin dense layer plus near long bright streaks, wind-slanted,
+concentrated in the visible field) with small pale ground splashes on the
+wet asphalt; a clear zone around the hero keeps the kart readable, fog
+stays natural shader haze with no rain during fog. Shot 2 badge/ticker
+read HEAVY RAIN. Fresh renders 217/223/252/242 KiB, dossier kit rc=0.

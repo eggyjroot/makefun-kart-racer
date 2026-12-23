@@ -1884,13 +1884,31 @@ function drawDynamicRest(){
   sph(ID,a.x,a.y+10.6+Math.sin(now*3+sd)*.3,a.z,.55,col,12);}
  /* cuaca biome: hujan neon / bara volcano / kembang api golden */
  {const p=racers[0];
-  if(weather==='rain'||weather==='storm')
-   for(let i=0;i<(weather==='storm'?340:200);i++){
-   const ds=((i*37)%90)-30,lt=((i*53)%25)-12;
-   const a=at(p.s+ds,lt),fall=((now*(weather==='storm'?2.6:1.9)+i*.31)%1);
-   const slant=weather==='storm'?.85:.28;
-   tri(ID,[a.x-.05,a.y+11-fall*11,a.z],[a.x+.05,a.y+11-fall*11,a.z],
-    [a.x+slant,a.y+9.6-fall*11,a.z],[.65,.88,1],12);}
+  if(weather==='rain'||weather==='storm'){
+   /* HUJAN DERAS BERLAPIS (minus jroot "hujanya kurng bnyk" ditutup):
+      950 garis hujan / 1500 badai, dua lapis — jauh tipis rapat +
+      dekat panjang terang; zona hero dikosongkan supaya hero jernih,
+      kabut tetap shader wajar (nol hujan saat fog). */
+   const storm=weather==='storm',N=storm?1500:950;
+   for(let i=0;i<N;i++){
+    const h1=((i*2654435761)>>>0)/4294967296,h2=((i*2246822519+97)>>>0)/4294967296,
+     h3=((i*3266489917+193)>>>0)/4294967296;
+    const ds=-16+h1*96,lt=-17+h2*34;
+    if(ds>-7&&ds<9&&Math.abs(lt-p.lat)<3.6)continue; /* hero jernih */
+    const a=at(p.s+ds,lt),near=i%3===0,
+     fall=((now*(storm?3.1:2.3)+h3*7)%1),
+     top=a.y+15-fall*15,len=near?(storm?3.2:2.6):(storm?2.3:1.9),
+     slant=(storm?1.15:.42)*(len/1.9),w=near?.13:.07;
+    tri(ID,[a.x-w,top,a.z],[a.x+w,top,a.z],
+     [a.x+slant,top-len,a.z],
+     near?[.90,.97,1]:(i%2?[.62,.84,1]:[.76,.90,1]),12);}
+   /* cipratan tanah: titik pipih kecil biru pucat di aspal basah */
+   for(let i=0;i<(storm?320:210);i++){
+    const h1=((i*2654435761+12345)>>>0)/4294967296,h2=((i*2246822519+6789)>>>0)/4294967296;
+    const ds=-20+h1*88,lt=-12+h2*24;
+    if(ds>-6&&ds<8&&Math.abs(lt-p.lat)<3.2)continue;
+    const a=at(p.s+ds,lt),ph=((now*2.6+i*.37)%1);
+    sph(ID,a.x,a.y+.04,a.z,.07+ph*.15,[.58,.76,.94],12,.14,1,1);}}
   if(boltT>0){ /* petir bercabang menyambar di latar, nol menutup hero */
    const ba=at(p.s+38,boltSeed>5?22:-22);let bx=ba.x,by=ba.y+56,bz=ba.z;
    for(let seg=0;seg<9;seg++){const nx=bx+Math.sin(boltSeed*7+seg*2.3)*4.2,ny=by-7.4,nz=bz+Math.cos(boltSeed*5+seg*1.9)*3;
@@ -2315,8 +2333,8 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   P.gold=5;ramps[0].s=P.s-24;ramps[0].lat=-.6;bestLap=64.32;ringCombo=2;
   rings[0].s=P.s+28;rings[0].lat=-.6;rings[0].cd=0;rings[1].s=P.s+50;rings[1].lat=2.2;rings[1].cd=0;
   weather='storm';weatherT=30;fogS=.05;boltT=.34;boltSeed=2.2;flashS=.16;
-  say('STORM over Neon Lagoon — lightning, wind shoves the glide!');
-  showBadge('⛈ STORM + 🪽 GLIDE ×2');}
+  say('HEAVY STORM RAIN over Neon Lagoon — downpour, lightning, wind shoves the glide!');
+  showBadge('⛈ HEAVY RAIN + 🪽 GLIDE ×2');}
  if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.637;P.total=P.s+trackLen;P.lat=-1;P.speed=33;P.drift=.45;P.shield=6;
   P.item='SHIELD';P.coins=15;P.lap=3;P.steerVis=-.30;P.yawVis=.07;P.roll=.12;
   racers.forEach((r,i)=>{if(i)place(r,i<=3?18+i*6:-4-i*3.6,(i%3-1)*4.4,27)});
