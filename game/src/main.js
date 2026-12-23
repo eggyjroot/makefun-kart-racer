@@ -90,7 +90,7 @@ void main(){vec3 wp=p;float gust=.65+.35*sin(time*.37+p.x*.012+p.z*.009)
    normal detail multi-oktaf, shadow PCF 2048, split-toning + ACES filmic.
    Angin vertex: daun/kain/awan/air hidup bergerak. */
 const fs=`precision highp float;varying vec3 vc,vn,vw;varying float vm;varying vec4 vls;
-uniform vec3 cam,sky,grade;uniform float time,useShadow,wetAmt;uniform vec2 res;
+uniform vec3 cam,sky,grade;uniform float time,useShadow,wetAmt,fogAmt,flashAmt;uniform vec2 res;
 uniform sampler2D shadowMap,tA,tAN,tG,tGN,tR,tRN,tW,tWN,tS,tSN;
 uniform float texReady;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
@@ -286,9 +286,10 @@ void main(){vec3 N0=normalize(vn);gTexAmt=0.;gTexN=vec3(0.,0.,1.);gTexRough=.8;g
   col+=mix(sky,vec3(1.,.9,.7),.45)*rim*(.30+.70*sh)*.55;
   col+=alb*pow(max(dot(N,normalize(vec3(-.4,.5,-.6))),0.),2.)*.10; /* fill bounce */
   float d=distance(cam,vw);
-  float fog=1.-exp(-d*d*0.0000038);
-  vec3 haze=mix(sky,vec3(1.,.97,.92),.28);
-  col=mix(col,pow(haze,vec3(2.2))*1.6,clamp(fog,0.,.92));}
+  float fog=1.-exp(-d*d*(0.0000038+fogAmt*0.00016)); /* kabut/badai menelan jarak */
+  vec3 haze=mix(sky,vec3(1.,.97,.92),.28-fogAmt*.18);
+  col=mix(col,pow(haze,vec3(2.2))*1.6,clamp(fog,0.,.96));}
+ col+=vec3(.75,.82,1.)*flashAmt*.55; /* kilat petir menerangi frame */
  /* ACES tonemap + gamma + saturasi + vignette sinematik */
  col*=grade; /* color script biome: sunset/neon/golden */
  col*=1.04; /* exposure filmic */
@@ -310,7 +311,7 @@ const buf=gl.createBuffer(),bufStatic=gl.createBuffer(),loc={p:gl.getAttribLocat
  c:gl.getAttribLocation(prog,'c'),mt:gl.getAttribLocation(prog,'mt'),
  m:gl.getUniformLocation(prog,'m'),lm:gl.getUniformLocation(prog,'lm'),
  cam:gl.getUniformLocation(prog,'cam'),sky:gl.getUniformLocation(prog,'sky'),
- time:gl.getUniformLocation(prog,'time'),res:gl.getUniformLocation(prog,'res'),grade:gl.getUniformLocation(prog,'grade'),wetAmt:gl.getUniformLocation(prog,'wetAmt'),vtime:null,
+ time:gl.getUniformLocation(prog,'time'),res:gl.getUniformLocation(prog,'res'),grade:gl.getUniformLocation(prog,'grade'),wetAmt:gl.getUniformLocation(prog,'wetAmt'),fogAmt:gl.getUniformLocation(prog,'fogAmt'),flashAmt:gl.getUniformLocation(prog,'flashAmt'),vtime:null,
  shadowMap:gl.getUniformLocation(prog,'shadowMap'),
  useShadow:gl.getUniformLocation(prog,'useShadow'),texReady:gl.getUniformLocation(prog,'texReady')};
 for(const n of['tA','tAN','tG','tGN','tR','tRN','tW','tWN','tS','tSN'])loc[n]=gl.getUniformLocation(prog,n);
@@ -602,6 +603,38 @@ let cupPts=new Array(12).fill(0),bestLap=0,lapStart=0,lastLapT=0,sectorT=[0,0,0]
 let ramps=[],bombs=[],audioCtx=null,koCount=0,rings=[],ringCombo=0,blasts=[],camKick=0;
 let featherGate={s:180,lat:0},featherCombo=0; /* GARUDA GUARDIAN */
 let guardianDs=-40,guardianLat=9;
+/* ===== LIMA MINUS GAMER HANDAL DITUTUP =====
+   1 REPLAY/PHOTO: buffer posisi 14 dtk, V = replay slow-mo kamera
+     sinematik orbit, G = photo mode beku + letterbox/frame corners.
+   2 CUACA DINAMIS: hujan -> BADAI (petir menyambar, angin mendorong
+     kart, grip jatuh) -> KABUT (fog shader menelan jarak) bergilir.
+   3 TRACK BERUBAH: jembatan runtuh lap-3 (reruntuhan di tengah jalan)
+     + jalan pintas rahasia bergap gapura (potong tikungan, boost).
+   4 AI ADAPTIF: rival mempelajari gaya pemain (drift/item/sisi favorit/
+     agresi) lalu melawan gaya itu — mirror line, simpan shield, jaga jarak.
+   5 GARASI/CUSTOM: cat, spoiler, roda, decal, underglow — H buka,
+     J/K cat, U spoiler, I roda, O decal, tersimpan localStorage. */
+let replayBuf=[],replayMode=false,replayT=0,replayLive=null,photoMode=false,photoAng=0,photoZoom=15;
+let fogS=0,flashS=0,boltT=0,boltSeed=0,weatherT=0,windGust=0;
+let shortcutLap=0,bridgeHitLap=0;
+const profile={drift:0,item:0,side:0,dash:0,air:0,samples:0,adapt:'—',adaptT:0};
+const PAINTS=[[.92,.07,.07],[.62,.16,.95],[.05,.75,.85],[1,.55,.05],[.10,.85,.35],[.98,.30,.62],[.12,.35,.98],[1,.82,.10]];
+const PAINTNAMES=['GARUDA RED','NEON VIOLET','LAGOON TEAL','EMBER ORANGE','EMERALD','SAKURA PINK','ROYAL BLUE','GOLD RUSH'];
+let garage={paint:0,spoiler:1,wheel:1,decal:1,glow:1};
+try{const g=JSON.parse(localStorage.getItem('garuda-garage')||'null');
+ if(g)garage={...garage,...g}}catch(e){}
+let garageOpen=false;
+function saveGarage(){try{localStorage.setItem('garuda-garage',JSON.stringify(garage))}catch(e){}}
+function garageHud(){const el=$('garage');
+ const sw=PAINTS.map((c,i)=>`<span class="sw${i===garage.paint?' sel':''}" style="background:rgb(${c.map(v=>Math.round(v*255)).join(',')})"></span>`).join('');
+ el.innerHTML=`🔧 GARAGE · <b>${PAINTNAMES[garage.paint]}</b> ${sw} · SPOILER <b>${['LOW','GT WING','DRAGON'][garage.spoiler]}</b> · WHEELS <b>${['STOCK','GOLD RING','NEON'][garage.wheel]}</b> · DECAL <b>${['NONE','FLAME','BOLT'][garage.decal]}</b><br>J/K paint · U spoiler · I wheels · O decal · H close`;
+ el.className=garageOpen?'on':'';}
+function photoHud(){const el=$('photo');
+ el.innerHTML=photoMode||replayMode?`<div class="bar">${replayMode?'<b>●</b> REPLAY 0.25×':'📸 PHOTO MODE'} · GARUDA GRAND PRIX</div>
+  <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  <div class="hint">${replayMode?'V exit replay':'←→ orbit · ↑↓ zoom · G exit photo'}</div>`:'' ;
+ el.className=(photoMode||replayMode)?'on':'';
+ document.body.classList.toggle('photo',photoMode||replayMode);}
 /* GARUDA SHOWTIME: rantai aksi gaya (drift/trick/ring/feather/overtake/
    launcher/grind) dalam jendela 4 dtk menaikkan multiplier x1..x8;
    x5 = SHOWTIME boost emas + confetti + koin bonus. Orisinal. */
@@ -639,6 +672,9 @@ const SHOT=+new URLSearchParams(location.search).get('shot')||0;
 function reset(){staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shells=[];bananas=[];pads=[];puddles=[];parts=[];
  state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];blasts=[];camKick=0;koCount=0;phase=0;biome=null;weather='clear';history=[];dashReq=0;rewindReq=false;
  ramps=[.16,.36,.58,.79].map(f=>({s:f*trackLen,lat:0}));
+ replayBuf=[];replayMode=false;photoMode=false;fogS=0;flashS=0;boltT=0;weatherT=0;
+ shortcutLap=0;bridgeHitLap=0;profile.drift=profile.item=profile.side=profile.dash=profile.air=profile.samples=0;
+ profile.adapt='—';photoHud();
  /* SKY RINGS glide slalom: cincin udara sesudah tiap ramp, combo boost */
  rings=[];ringCombo=0;featherGate={s:trackLen*.22,lat:0};featherCombo=0;
  showCombo=0;showT=0;showtime=0;prevPos=12;comboHud();for(const f of[.16,.36,.58,.79])for(let k=0;k<3;k++)
@@ -684,6 +720,19 @@ const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;ensu
  if(e.key.toLowerCase()==='q')dashReq=-1;
  if(e.key.toLowerCase()==='e')dashReq=1;
  if(e.key.toLowerCase()==='t')rewindReq=true;
+ if(e.key.toLowerCase()==='v'&&state==='race')toggleReplay();
+ if(e.key.toLowerCase()==='g'&&state==='race'){photoMode=!photoMode;photoAng=0;photoHud();
+  showBadge(photoMode?'📸 PHOTO MODE':'▶ RACE');}
+ if(e.key.toLowerCase()==='h'){garageOpen=!garageOpen;garageHud();
+  showBadge(garageOpen?'🔧 GARAGE OPEN':'🔧 GARAGE CLOSED');}
+ if(garageOpen){const k=e.key.toLowerCase();
+  if(k==='j')garage.paint=(garage.paint+PAINTS.length-1)%PAINTS.length;
+  if(k==='k')garage.paint=(garage.paint+1)%PAINTS.length;
+  if(k==='u')garage.spoiler=(garage.spoiler+1)%3;
+  if(k==='i')garage.wheel=(garage.wheel+1)%3;
+  if(k==='o')garage.decal=(garage.decal+1)%3;
+  if('jkuio'.includes(k)){saveGarage();garageHud();beep(980,.09);
+   say('Garage: '+PAINTNAMES[garage.paint]+' paint, '+['low','GT wing','dragon'][garage.spoiler]+' spoiler fitted!');}}
  if([' ','arrowup','arrowdown'].includes(e.key.toLowerCase()))e.preventDefault();});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const ITEMS=['MUSHROOM','GOLD','SHELL','TRIPLE','BANANA','BOMB','SHIELD','STAR','LIGHTNING'];
@@ -793,6 +842,30 @@ function drawBlasts(){for(const b of blasts){const t=b.t,big=b.big;
  for(let i=0;i<10;i++){const an=i/10*6.2832+t*1.7,rr=(2+grow*7.5)*big;      /* lidah api radial */
   sph(ID,b.x+Math.cos(an)*rr,b.y+1.1+Math.sin(i*2.3)*.8+grow*1.6,b.z+Math.sin(an)*rr,
    (.55-grow*.22)*big,i%2?[1,.5,.08]:[1,.82,.2],12,.62,1.5,1);}}}
+/* REPLAY: rekam snapshot semua racer tiap 0,1 dtk (14 dtk), putar
+   slow-mo 0,25x dengan kamera orbit sinematik, keluar = pulih persis */
+function recordReplay(){replayBuf.push({t:raceT,
+ r:racers.map(r=>[r.s,r.lat,r.speed,r.roll,r.yawVis,r.steerVis,r.airY||0,r.wing,r.mood||0,r.out?1:0])});
+ while(replayBuf.length&&replayBuf[0].t<raceT-14)replayBuf.shift();}
+function toggleReplay(){
+ if(!replayMode){if(replayBuf.length<8){showBadge('🎬 REPLAY: race a bit first');return}
+  replayLive=racers.map(r=>({s:r.s,lat:r.lat,total:r.total,speed:r.speed,roll:r.roll,
+   yawVis:r.yawVis,steerVis:r.steerVis,airY:r.airY,wing:r.wing,mood:r.mood}));
+  replayMode=true;replayT=replayBuf[0].t;photoHud();showBadge('🎬 REPLAY 0.25×');
+  say('REPLAY — slow-motion cinematic orbit. V to return to the race!');}
+ else{replayMode=false;
+  racers.forEach((r,i)=>Object.assign(r,replayLive[i]));replayLive=null;photoHud();
+  showBadge('▶ BACK TO RACE');}}
+function replayTick(dt){replayT+=dt*.25;
+ if(replayT>=replayBuf[replayBuf.length-1].t){toggleReplay();return}
+ let i=replayBuf.length-2;while(i>0&&replayBuf[i].t>replayT)i--;
+ const a=replayBuf[i],b=replayBuf[i+1]||a;
+ const f=b.t>a.t?clamp((replayT-a.t)/(b.t-a.t),0,1):0;
+ racers.forEach((r,k)=>{const A=a.r[k],B=b.r[k];
+  r.s=lerp(A[0],B[0],f);r.lat=lerp(A[1],B[1],f);r.speed=lerp(A[2],B[2],f);
+  r.roll=lerp(A[3],B[3],f);r.yawVis=lerp(A[4],B[4],f);r.steerVis=lerp(A[5],B[5],f);
+  r.airY=lerp(A[6],B[6],f);r.wing=lerp(A[7],B[7],f);r.mood=A[8];r.out=!!A[9];
+  r.wheel+=r.speed*dt*.25*2.6;r.bob+=dt*2;});}
 /* ---- update: semua fitur berfungsi ---- */
 function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
  if(badgeT>0){badgeT-=dt;if(badgeT<=0)$('badge').style.opacity=0}
@@ -801,8 +874,31 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
  for(const b of blasts)b.t+=dt;blasts=blasts.filter(b=>b.t<1.35);
  camKick=damp(camKick,0,5.5,dt);audioTick(dt);
  if(SHOT){drawMap();return}
+ if(replayMode){replayTick(dt);return}
+ if(photoMode){if(keys['arrowleft']||keys['a'])photoAng-=dt*1.4;
+  if(keys['arrowright']||keys['d'])photoAng+=dt*1.4;
+  if(keys['arrowup']||keys['w'])photoZoom=clamp(photoZoom-dt*14,8,26);
+  if(keys['arrowdown']||keys['s'])photoZoom=clamp(photoZoom+dt*14,8,26);
+  return}
+ /* CUACA DINAMIS: biome hujan bergilir hujan->badai->kabut tiap ~26 dtk;
+    badai = petir + angin mendorong + grip jatuh, kabut = fog shader */
+ weatherT+=dt;
+ if(phase===2){const cyc=Math.floor(weatherT/26)%3;
+  const want=['rain','storm','fog'][cyc];
+  if(want!==weather){weather=want;
+   showBadge(want==='storm'?'⛈ STORM! LIGHTNING + WIND':want==='fog'?'🌫 FOG BANK! VISIBILITY DOWN':'🌧 RAIN');
+   say(want==='storm'?'STORM cell over Neon Lagoon — lightning strikes, wind shoves the kart!':
+    want==='fog'?'FOG BANK rolls in — follow the neon edge lights!':'Rain again — slick asphalt, drift charges fast!');
+   if(want==='storm')sfx('lightning');}}
+ fogS=damp(fogS,weather==='fog'?.85:weather==='storm'?.30:weather==='rain'?.12:0,1.6,dt);
+ windGust=weather==='storm'?softNoise(now*.9,3.3)*3.4:0;
+ if(weather==='storm'&&Math.random()<dt*.55){boltT=.34;boltSeed=Math.random()*10;flashS=1;sfx('lightning')}
+ if(boltT>0)boltT-=dt;
+ flashS=damp(flashS,boltT>0?1:0,boltT>0?30:7,dt);
  if(state==='count'){countT-=dt;$('center').textContent=countT>0.6?Math.ceil(countT-0.6):'GO!';
-  if(countT<=0){state='race';$('center').textContent='';say('GO! Rocket start away from the line!');sfx('go')}return}
+  if(countT<=0){state='race';$('center').textContent='GO!';
+   $('center').className='go';setTimeout(()=>{$('center').textContent='';$('center').className=''},950);
+   showBadge('🏁 GO! GO! GO!');say('GO! Rocket start away from the line!');sfx('go')}return}
  if(state!=='race')return;raceT+=dt;commentT-=dt;
  if(showT>0){showT-=dt;if(showT<=0){showCombo=0;comboHud()}}
  if(showtime>0){showtime-=dt;racers[0].boost=Math.max(racers[0].boost,.8);
@@ -871,9 +967,10 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    const steer=(left?-1:0)+(right?1:0);
    r.steerVis=damp(r.steerVis,steer,steer?8.5:11,dt); /* setir luwes */
    const latTarget=r.steerVis*(drift?13.5:9.5)*clamp(Math.abs(r.speed)/18,0,1.2);
-   r.latVel=damp(r.latVel,latTarget,(drift?4.6:6.8)*(weather==='rain'?.68:1),dt); /* hujan licin: grip turun */
+   r.latVel=damp(r.latVel,latTarget,(drift?4.6:6.8)*(weather==='storm'?.55:weather==='rain'||weather==='fog'?.68:1),dt); /* hujan/badai licin: grip turun */
+   r.lat+=windGust*dt*.55; /* angin badai mendorong kart */
    r.lat+=r.latVel*dt;
-   if(drift&&steer!==0&&r.speed>16)r.drift=Math.min(1,r.drift+dt/1.5*(1.18-r.drift*.55)*(weather==='rain'?1.4:1)); /* hujan: drift charge lebih cepat */
+   if(drift&&steer!==0&&r.speed>16)r.drift=Math.min(1,r.drift+dt/1.5*(1.18-r.drift*.55)*(weather==='rain'||weather==='storm'?1.4:1)); /* hujan: drift charge lebih cepat */
    else{if(r.drift>.33){r.boost=Math.max(r.boost,r.drift>.85?1.8:r.drift>.6?1.15:.65);
       showBadge(r.drift>.85?'🟣 ULTRA MINI-TURBO!':r.drift>.6?'🟠 SUPER MINI-TURBO!':'🔵 MINI-TURBO!');
       say('Drift turbo released!');addCombo('Drift turbo')}r.drift=0}
@@ -884,7 +981,7 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    prevShift=drift;
    /* LATERAL DASH Q/E: senggol rival di samping */
    if(r.dashCd>0)r.dashCd-=dt;
-   if(dashReq&&r.dashCd<=0){r.latVel+=dashReq*17;r.dashCd=2.4;
+   if(dashReq&&r.dashCd<=0){r.latVel+=dashReq*17;r.dashCd=2.4;profile.dash++;
     const a=at(r.s,r.lat);burst(a.x,a.y+.8,a.z,[1,.6,.1],14,8,5,.55,.32);
     for(const o of racers)if(o!==r&&Math.abs(o.total-r.total)<6&&Math.sign(o.lat-r.lat)===dashReq&&Math.abs(o.lat-r.lat)<5){
      o.latVel+=dashReq*11;if(o.shield<=0&&o.star<=0)o.spin=Math.max(o.spin,.8);say('LATERAL DASH shoves '+o.name+'!')}
@@ -896,17 +993,35 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    if(rewindReq){rewindReq=false;const h=[...history].reverse().find(x=>x.t<=raceT-2.5);
     if(h){r.s=h.s;r.lat=h.lat;r.total=h.total;r.speed=Math.max(h.speed,10);r.spin=0;
      showBadge('⏪ REWIND!');say('Rewind — rivals kept racing!');beep(340,.22)}}
-   if(keys[' ']){useItem(r);keys[' ']=false}
+   profile.samples++;
+   profile.drift+=(r.drift>.3?1:0);profile.side+=Math.sign(r.lat);
+   if(r.air>0)profile.air++;
+   if(keys[' ']){useItem(r);profile.item++;keys[' ']=false}
   }else{const rubber=1+clamp((p.total-r.total)/900,-.06,.09);
+   /* AI ADAPTIF: rival membaca profil gaya pemain dan melawannya */
+   const pf=profile.samples>240?{drift:profile.drift/profile.samples,
+    side:profile.side/profile.samples,item:profile.item/Math.max(raceT,1),
+    dash:profile.dash}:null;
+   if(pf&&profile.adaptT<raceT){profile.adaptT=raceT+9;
+    const next=pf.drift>.16?'MIRROR DRIFT':pf.item>.14?'SHIELD WALL':
+     Math.abs(pf.side)>.32?'BLOCK '+(pf.side>0?'RIGHT':'LEFT'):pf.dash>=3?'KEEP DISTANCE':'—';
+    if(next!=='—'&&next!==profile.adapt){profile.adapt=next;
+     say('🧠 AI ADAPTED: rivals counter your style — '+next.toLowerCase()+'!');
+     showBadge('🧠 AI ADAPTED: '+next);}}
    r.speed=damp(r.speed,top*rubber,.85,dt);
    const sty=STYLES[i]||{line:0,aggro:.13,drift:.55};
-   const targetLat=Math.sin(r.s*.011+i*2.1)*3.4+Math.sin(r.s*.0043+i*4.7)*1.3+sty.line;
+   let targetLat=Math.sin(r.s*.011+i*2.1)*3.4+Math.sin(r.s*.0043+i*4.7)*1.3+sty.line;
+   if(pf){const nearP=Math.abs(r.total-p.total)<46;
+    if(profile.adapt==='MIRROR DRIFT'&&nearP)targetLat=clamp(p.lat*.82,-6.4,6.4);
+    else if(profile.adapt.startsWith('BLOCK')&&nearP)targetLat=clamp(p.lat*.9,-6.6,6.6);
+    else if(profile.adapt==='KEEP DISTANCE'&&nearP)targetLat=clamp(-Math.sign(p.lat||1)*5.6,-6.4,6.4);
+    if(profile.adapt==='SHIELD WALL'&&r.item==='SHIELD')r.shield=Math.max(r.shield,3.5);}
    r.latVel=damp(r.latVel,clamp((targetLat-r.lat)*1.15,-7.5,7.5),2.6,dt);
    r.lat+=r.latVel*dt; /* AI mengalir organik, bukan zigzag sinus kaku */
    r.steerVis=damp(r.steerVis,clamp(r.latVel*.16,-1,1),5.5,dt);
    r.drift=(Math.abs(r.steerVis)>sty.drift&&r.speed>20)?Math.min(1,r.drift+dt/1.6*(1.15-r.drift*.5)):damp(r.drift,0,7,dt);
    if(!r.item&&Math.random()<dt*.06)giveItem(r,pos);
-   if(r.item&&Math.random()<dt*sty.aggro)useItem(r);}
+   if(r.item&&Math.random()<dt*sty.aggro*(profile.adapt==='SHIELD WALL'&&r.item==='SHIELD'?.25:1))useItem(r);}
   /* RAIL GRIND: mendarat di rel stunt oranye = meluncur + sparks + turbo */
   {const fr=(((r.s%trackLen)+trackLen)%trackLen)/trackLen;
    const onRail=[[.08,.22],[.42,.56],[.72,.86]].some(([a,b])=>fr>a&&fr<b);
@@ -958,6 +1073,21 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
     featherGate={s:r.s+150+Math.random()*70,lat:(Math.random()*2-1)*4.2};}
    else if(ds>trackLen-24){featherCombo=0;
     featherGate={s:r.s+150+Math.random()*70,lat:(Math.random()*2-1)*4.2};}}
+  /* TRACK BERUBAH BENTUK: jalan pintas rahasia (gapura kanan s=.60,
+     potong tikungan + boost, sekali per lap) + jembatan runtuh lap-3
+     (reruntuhan tengah jalan s=.655 — hindari / shield / pintas) */
+  if(i===0){const fr=(((r.s%trackLen)+trackLen)%trackLen)/trackLen;
+   if(fr>.598&&fr<.622&&r.lat>5.2&&shortcutLap!==r.lap){shortcutLap=r.lap;
+    r.s+=trackLen*.052;r.total+=trackLen*.052;r.lat=1.5;r.boost=Math.max(r.boost,1.6);
+    const a=at(r.s,r.lat);burst(a.x,a.y+2,a.z,[.2,.95,.55],30,10,9,.9,.4);
+    showBadge('🕳 SECRET SHORTCUT!');say('SECRET SHORTCUT — corner cut, boost out!');
+    beep(1240,.2);addCombo('Shortcut');}
+   if(r.lap===3&&fr>.643&&fr<.657&&Math.abs(r.lat)<2.6&&bridgeHitLap!==r.lap&&r.air<=0){
+    bridgeHitLap=r.lap;
+    if(r.shield>0||r.star>0){showBadge('🛡 THROUGH THE RUBBLE!')}
+    else{r.spin=Math.max(r.spin,1.1);r.mood=-1;r.moodT=2.4;camKick=Math.max(camKick,.6);
+     const a=at(r.s,r.lat);explode(a.x,a.y,a.z,.85);
+     showBadge('🌉 COLLAPSED BRIDGE RUBBLE!');say('Collapsed bridge rubble — take the shortcut or jump it!');}}}
   const accel=(r.speed-r.prevSpeed)/Math.max(dt,.001);r.prevSpeed=r.speed;
   r.roll=damp(r.roll,-r.steerVis*.34-r.latVel*.014-(r.drift>.1?r.steerVis*.30:0),6.2,dt);
   r.pitch=damp(r.pitch,clamp(-accel*.0055+(r.boost>0?.09:0),-.15,.19),5.2,dt);
@@ -1029,7 +1159,8 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
  $('boostfill').style.width=`${Math.round((p.boost>0?1:p.drift)*100)}%`;
  $('driftlabel').textContent=p.shield>0?'🛡 SHIELD ACTIVE':p.boost>0?'🚀 BOOST!':
   p.drift>.85?'🟣 ULTRA READY':p.drift>.6?'🟠 SUPER TURBO':p.drift>.33?'🔵 MINI-TURBO':'DRIFT BOOST';
- drawMap();drawStand();}
+ drawMap();drawStand();
+ if(!SHOT&&(raceT*10|0)!==((raceT-dt)*10|0))recordReplay();}
 function fmt(t){const m=Math.floor(t/60),s=t-m*60;return`${m}:${s.toFixed(2).padStart(5,'0')}`}
 function drawStand(){const sorted=[...racers].sort((a,b)=>b.total-a.total);
  const rgb=c=>`rgb(${c.map(v=>Math.round(v*255)).join(',')})`;
@@ -1750,9 +1881,27 @@ function drawDynamicRest(){
   sph(ID,a.x,a.y+10.6+Math.sin(now*3+sd)*.3,a.z,.55,col,12);}
  /* cuaca biome: hujan neon / bara volcano / kembang api golden */
  {const p=racers[0];
-  if(weather==='rain')for(let i=0;i<200;i++){const ds=((i*37)%90)-30,lt=((i*53)%25)-12;
-   const a=at(p.s+ds,lt),fall=((now*1.9+i*.31)%1);
-   tri(ID,[a.x-.05,a.y+11-fall*11,a.z],[a.x+.05,a.y+11-fall*11,a.z],[a.x+.28,a.y+9.8-fall*11,a.z],[.65,.88,1],12);}
+  if(weather==='rain'||weather==='storm'||weather==='fog')
+   for(let i=0;i<(weather==='storm'?340:weather==='fog'?70:200);i++){
+   const ds=((i*37)%90)-30,lt=((i*53)%25)-12;
+   const a=at(p.s+ds,lt),fall=((now*(weather==='storm'?2.6:1.9)+i*.31)%1);
+   const slant=weather==='storm'?.85:.28;
+   tri(ID,[a.x-.05,a.y+11-fall*11,a.z],[a.x+.05,a.y+11-fall*11,a.z],
+    [a.x+slant,a.y+9.6-fall*11,a.z],[.65,.88,1],12);}
+  if(boltT>0){ /* petir bercabang menyambar di latar, nol menutup hero */
+   const ba=at(p.s+38,boltSeed>5?22:-22);let bx=ba.x,by=ba.y+56,bz=ba.z;
+   for(let seg=0;seg<9;seg++){const nx=bx+Math.sin(boltSeed*7+seg*2.3)*4.2,ny=by-7.4,nz=bz+Math.cos(boltSeed*5+seg*1.9)*3;
+    const F=frame((bx+nx)/2,(by+ny)/2,(bz+nz)/2,0,Math.atan2(nx-bx,7.4));
+    cyl(F,0,0,0,.55,8.6,[.62,.22,1],12,8);cyl(F,0,0,0,.24,8.6,[1,1,1],12,8);
+    if(seg===3||seg===6)for(let br=0;br<3;br++)
+     cyl(ID,nx+(br+1)*2.6*(boltSeed>5?1:-1),ny-(br+1)*2.2,nz,.13,4.6,[.85,.92,1],12,6);
+    bx=nx;by=ny;bz=nz;}
+   sph(ID,bx,by,bz,3.4,[.95,.97,1],12,.6);}
+  if(weather==='fog'||fogS>.25)for(let i=0;i<26;i++){ /* bank kabut melayang */
+   const ds=-24+i*6.5;if(ds>2&&ds<20)continue;
+   const a=at(p.s+ds,(i%2?1:-1)*(9+(i%5)*3.4));
+   sph(ID,a.x+Math.sin(now*.35+i)*2.2,a.y+1.6+(i%3)*.8,a.z,3.4+(i%4),
+    [.88,.93,.97],20,.34,1.5,1);}
   if(phase===1)for(let i=0;i<70;i++){const ds=-25+((i*41)%110);if(ds>1&&ds<21)continue;const a=at(p.s+ds,((i*29)%23)-11);
    const rise=((now*.22+i*.17)%1);
    sph(ID,a.x+Math.sin(now*2+i)*1.6,a.y+.5+rise*8,a.z,.20,[1,.55,.12],12,.7);}
@@ -1762,6 +1911,31 @@ function drawDynamicRest(){
     sph(ID,a.x+Math.cos(an)*R,a.y+24+Math.sin(an)*R*.72-t*3.5,a.z,.34,COLS[(i+k*3)%12],12);}}
   if(phase===2)for(let i=0;i<44;i++){const ds=-30+i*3.4;if(ds>1&&ds<21)continue;const a=at(p.s+ds,i%2?9.9:-9.9);
    sph(ID,a.x,a.y+.55+Math.sin(now*5+i)*.14,a.z,.17,i%2?[.1,.9,1]:[1,.25,.85],12);}}
+ /* TRACK BERUBAH: jembatan runtuh lap-3 + gapura jalan pintas rahasia */
+ {const bs=trackLen*.652,aheadB=((bs-racers[0].s)%trackLen+trackLen)%trackLen;
+  if(aheadB<230){const a=at(bs,0),F=frame(a.x,a.y,a.z,a.ang);
+   for(const sd of[-1,1]){cyl(F,sd*10.8,6.2,0,.95,12.4,[.42,.45,.52],11,14);
+    sph(F,sd*10.8,12.9,0,1.25,[.55,.58,.66],11);
+    box(F,sd*10.8,1.1,0,3.2,2.2,3.2,[.36,.38,.44],11);}
+   for(let i=0;i<7;i++){const t=i/6,x=lerp(-10.8,10.8,t);
+    const sag=Math.sin(t*Math.PI)*-2.6,broken=i===3;
+    box(F,x,12.2+sag-(broken?2.3:0),0,3.3,.55,4.6,broken?[.45,.32,.20]:WOOD,5,0,broken?.42:Math.cos(t*Math.PI)*-.12);
+    if(!broken)cyl(F,x,13.6+sag,2.15,.13,3.3,[.92,.16,.14],9,8,'x');}
+   for(let i=0;i<9;i++) /* reruntuhan tengah jalan */
+    sph(F,Math.sin(i*4.7)*2.4,.40+(i%3)*.38,Math.cos(i*3.9)*2.2,.52+(i%4)*.17,
+     i%2?[.48,.46,.50]:[.55,.40,.26],11,.72);
+   box(F,-1.4,1.5,.4,4.6,.5,1.1,WOOD,5,.5,0,.34); /* papan patah miring */
+   box(F,1.8,1.1,-.6,3.8,.45,1.0,shade(WOOD,.85),5,-.4,0,-.28);
+   for(let i=0;i<5;i++)sph(F,-3.4+i*1.7,3.1+Math.sin(now*6+i)*.16,2.9,.30,
+    i%2?[1,.16,.12]:[1,.72,.10],12); /* lampu peringatan berkedip */
+   const ga=at(trackLen*.61,8.6),G=frame(ga.x,ga.y,ga.z,ga.ang);
+   for(const sd of[-1,1]){cyl(G,sd*3.4,3.6,0,.5,7.2,[.10,.62,.34],9,14);
+    sph(G,sd*3.4,7.6,0,.8,[.25,.95,.5],12);}
+   cyl(G,0,7.7,0,.55,7.6,[.10,.62,.34],9,14,'x');
+   for(let k=0;k<3;k++)box(G,0,6.5-k*1.25,0,2.3-k*.45,.72,.3,[1,.85,.15],12,0,0,.0);
+   for(let k=0;k<5;k++)sph(G,-2.6+k*1.3,8.65,0,.34,k%2?[.3,1,.55]:[1,1,1],12);
+   for(let k=0;k<4;k++){const ca=at(trackLen*.61+9+k*7,6.4-k*1.1);
+    cyl(ID,ca.x,ca.y+1.0,ca.z,.55,.16,[1,.82,.12],16,20,'x');}}}
  for(const rg of rings){const ahead=((rg.s-racers[0].s)%trackLen+trackLen)%trackLen;
   if(ahead<20||ahead>135)continue; /* ring tidak pernah menutup kamera/hero */
   const a=at(rg.s,rg.lat),F=frame(a.x,a.y+3.4+Math.sin(now*2.2+rg.s)*.22,a.z,a.ang);
@@ -1818,8 +1992,8 @@ function drawKart(r){const a=at(r.s,r.lat);
  const F=frame(a.x,a.y+.12+bobY+(r.airY||0),a.z,a.ang+(r.spinAng||0)+(r.yawVis||0),
   r.roll+(r.trick?easeIO(r.trickT||0)*6.2832:0),
   r.pitch+(r.air>0?-.09*Math.sin(easeIO(1-Math.max(r.air,0)/.85)*Math.PI):0)
-   +Math.sin(r.bob*1.31)*.012,1.32*shrinkS); /* semua luwes, nol patah */
- const C=r.col,D=shade(C,.62),L=shade(C,1.25);
+   +Math.sin(r.bob*1.31)*.012,1.38*shrinkS); /* kart besar heroik */ /* semua luwes, nol patah */
+ const C=r.idx===0?PAINTS[garage.paint]:r.col,D=shade(C,.62),L=shade(C,1.25);
  const glbKart=GLB_MODELS['kart'+(r.idx%5)];
  if(glbKart){ /* HERO MODEL GLTF STUDIO (Kenney CC0): kart+driver+roda GLB,
     roda berputar/belok, cat+karakter recolor warna racer, clearcoat PBR */
@@ -1827,6 +2001,27 @@ function drawKart(r){const a=at(r.s,r.lat);
   /* die-cast stunt: spoiler oranye + sirip api orisinal di Kenney kart */
   box(F,0,1.48,-1.78,1.45,.13,.42,[.92,.32,.02],8,0,0,-.14);
   for(const sd of[-1,1])box(F,sd*.58,1.22,-1.74,.13,.44,.36,[.05,.34,.96],9);
+  /* GARASI/CUSTOM pemain: spoiler GT/dragon, ring roda, decal, underglow */
+  if(r.idx===0){
+   if(garage.spoiler===1){box(F,0,1.86,-1.96,2.15,.12,.58,[.08,.09,.13],18,0,0,-.18);
+    box(F,0,1.93,-1.96,2.15,.06,.20,[1,.82,.12],12,0,0,-.18);
+    for(const sd of[-1,1]){box(F,sd*1.02,1.66,-1.96,.10,.52,.58,shade(C,.8),9);
+     box(F,sd*.55,1.58,-1.88,.13,.55,.30,[.30,.32,.40],16);}}
+   else if(garage.spoiler===2){for(const sd of[-1,1]){
+     box(F,sd*.72,1.78,-2.02,.16,.85,.95,[.82,.13,.10],9,sd*.35,sd*.22);
+     box(F,sd*1.05,2.12,-2.18,.12,.55,.62,[1,.72,.12],12,sd*.5,sd*.3);}
+    box(F,0,1.62,-2.05,.34,.30,.80,[1,.72,.12],12);}
+   if(garage.wheel>0)for(const sd of[-1,1])for(const wz of[1.38,-1.38]){
+    const wc=garage.wheel===1?[1,.78,.12]:[.15,.9,1];
+    torus(F,sd*1.30,wz>0?.58:.70,wz,wz>0?.46:.54,.09,wc,12,Math.PI/2);
+    cyl(F,sd*1.34,wz>0?.58:.70,wz,.16,.10,wc,12,14,'x');}
+   if(garage.decal===1)for(const sd of[-1,1])for(let k=0;k<4;k++)
+    box(F,sd*1.16,.72+k*.10,.95-k*.55,.06,.20,.85-k*.13,
+     k%2?[1,.45,.06]:[1,.78,.10],12,0,0,.38);
+   else if(garage.decal===2)for(const sd of[-1,1]){
+    box(F,sd*1.16,.95,.55,.06,.62,.30,[1,.85,.15],12,0,0,.5);
+    box(F,sd*1.16,.62,.18,.06,.55,.26,[1,.85,.15],12,0,0,-.45);}
+   disc(F,0,.06,0,2.35,garage.glow?[.15,.85,1]:[.2,.2,.25],12,26); /* underglow */}
   /* TRI-FORM GLIDE WINGS: sayap swept membulat terdeploy luwes (easeOut),
      leading edge oranye, tip biru, stripe putih, tail fin + propeller */
   if(r.wing>.03){const w=easeOut(r.wing);
@@ -1908,6 +2103,18 @@ function drawKart(r){const a=at(r.s,r.lat);
    const w=(Math.sin(ph)+.45*Math.sin(ph*2.1+1.4))*.13;
    sph(F,w*(.3+i*.16),2.24-i*.045+Math.sin(ph*.83)*.06,-.60-i*.29,
     .27-i*.018,i>=6?[.97,.97,.97]:shade(C,1.18),14,.42,1.15,1.5);}
+  /* BOOST TRAIL pita warna panjang (kelas Starlit, orisinal): dua pita
+     menyapu dari knalpot, warna bergeser pelangi saat star/showtime */
+  if(r.boost>0||r.star>0){const trailCols=r.star>0?COLS:[[.2,.8,1],[.3,.95,.5],[1,.85,.15],[1,.45,.1]];
+   for(const sd of[-1,1])for(let k=0;k<7;k++){const t=k/6;
+    box(F,sd*(.45+t*.55),.58+Math.sin(now*9+k*1.3+sd)*.14,-2.55-t*3.6,
+     .34-t*.20,.10,.85,trailCols[(k+(now*6|0))%trailCols.length],12,
+     sd*.10,0,Math.sin(now*7+k)*.10);}}
+  /* DRIFT SPARK streak menyembur dari ban belakang, tier warna turbo */
+  if(r.drift>.25)for(const sd of[-1,1])for(let k=0;k<5;k++){
+   const sc=r.drift>.85?[.75,.3,1]:r.drift>.6?[1,.55,.1]:[.3,.65,1];
+   box(F,sd*(1.15+k*.28),.22+k*.13,-1.55-k*.55,.09,.09,.95-k*.12,
+    k%2?sc:[1,.9,.4],12,sd*.35,0,.30);}
   if(r.boost>0)for(const sd of[-1,1]){const fl=1+softNoise(now*11,sd*2)*.22;
    cyl(F,sd*.45,.55,-2.35,.28*fl,1.6*fl,r.star>0?[1,.8,.15]:[.35,.75,1],12,16,'z',.05);
    cyl(F,sd*.45,.55,-2.12,.16,1.05*fl,[1,1,1],12,14,'z',.03);
@@ -2094,8 +2301,9 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   {const ba=at(P.s+27,-6.8);blasts.push({x:ba.x,y:ba.y,z:ba.z,t:.20,big:1.12});
    for(let i=0;i<26;i++)burst(ba.x,ba.y+1.4,ba.z,i%3?[1,.6,.12]:[1,.88,.3],1,13,12,1.2,.4);
    racers[2].mood=-1;racers[2].moodT=99;P.mood=1;P.moodT=99;P.armUp=.85}
-  say('KNOCKOUT CUT — Intan, Yoga, Maya eliminated! Warped to VOLCANO SUNSET!');
-  showBadge('☠ KNOCKOUT! 9 SURVIVE · 🌀 VOLCANO');}
+  photoMode=true;photoAng=.62;photoZoom=14.5;photoHud();
+  say('PHOTO MODE — knockout moment frozen, orbit the hero kart!');
+  showBadge('📸 PHOTO · ☠ KNOCKOUT! 9 SURVIVE');}
  if(SHOT===2){setPhase(2);camMode=1;P.s=trackLen*.47;P.total=P.s+trackLen;P.lat=-.6;P.speed=36;P.drift=.35;
   P.boost=.25;P.item='MUSHROOM';P.coins=12;P.lap=2;
   racers.forEach((r,i)=>{if(i)place(r,i<=4?24+i*5:-6-i*3.6,(i%3-1)*4.2,29)});
@@ -2107,9 +2315,10 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   P.steerVis=-.10;P.yawVis=.02;P.roll=-.05;P.pitch=.05;P.latVel=-1.2;P.headYaw=-.08;
   P.gold=5;ramps[0].s=P.s-24;ramps[0].lat=-.6;bestLap=64.32;ringCombo=2;
   rings[0].s=P.s+28;rings[0].lat=-.6;rings[0].cd=0;rings[1].s=P.s+50;rings[1].lat=2.2;rings[1].cd=0;
-  say('GLIDE TRANSFORM — thread the SKY RINGS for combo boost!');
-  showBadge('🪽 GLIDE + ⭕ SKY RING ×2');}
- if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=33;P.drift=.45;P.shield=6;
+  weather='storm';weatherT=30;fogS=.10;boltT=.34;boltSeed=2.2;flashS=.40;
+  say('STORM over Neon Lagoon — lightning, wind shoves the glide!');
+  showBadge('⛈ STORM + 🪽 GLIDE ×2');}
+ if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.640;P.total=P.s+trackLen;P.lat=-1;P.speed=33;P.drift=.45;P.shield=6;
   P.item='SHIELD';P.coins=15;P.lap=3;P.steerVis=-.30;P.yawVis=.07;P.roll=.12;
   racers.forEach((r,i)=>{if(i)place(r,i<=3?18+i*6:-4-i*3.6,(i%3-1)*4.4,27)});
   /* shell hijau TIDAK staged di jalan lagi (terbaca pohon kecil hijau
@@ -2117,15 +2326,18 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   P.triple=0;
   bananas.push({s:P.s-16,lat:7.8}); /* hazard di tepi, bukan garis balap/frame hero */puddles[0].s=P.s-8;puddles[0].lat=-3.2;bombs.push({s:P.s+12,lat:5.6,t:9,owner:racers[2]});bestLap=63.87;
   [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
-  say('GOLDEN SUMMIT FINAL — knockout duel, only 6 survive, fireworks!');
-  showBadge('🏁 GOLDEN FINAL · ☠ 6 SURVIVE');}
+  say('COLLAPSED BRIDGE ahead — rubble in the road, shortcut gate behind us!');
+  showBadge('🌉 BRIDGE DOWN · RUBBLE AHEAD');}
  if(SHOT===4){camMode=1;P.s=trackLen*.80;P.total=P.s+trackLen*2;P.lat=0;P.speed=38;
   P.boost=1.2;P.star=2;P.item='STAR';P.coins=18;P.lap=3;P.steerVis=.22;P.yawVis=-.05;P.roll=-.09;
   racers.forEach((r,i)=>{if(i)place(r,-6-i*4.5,(i%3-1)*4.2,28)});
   racers[3].shrink=4;racers[4].shrink=4;bestLap=62.54;cupPts[0]=42;
   [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
-  P.mood=1;P.moodT=99;P.armUp=1;featherGate={s:P.s+34,lat:0};say('GARUDA GUARDIAN escorts the leader — feather gate ahead, STAR POWER, P1!');
-  showBadge('🦅 GARUDA GUARDIAN + ⭐ STAR · P1');}
+  P.mood=1;P.moodT=99;P.armUp=1;featherGate={s:P.s+34,lat:0};
+  garage={paint:1,spoiler:1,wheel:1,decal:1,glow:1};garageOpen=true;garageHud();
+  profile.adapt='MIRROR DRIFT';profile.samples=900;profile.drift=260;
+  say('AI ADAPTED to your drift style — Sinta mirrors your line! Custom GT kart, P1!');
+  showBadge('🧠 AI ADAPTED · 🔧 CUSTOM GT · P1');}
  coins.forEach(c=>{const d=((c.s-P.s)%trackLen+trackLen)%trackLen;
   if(SHOT===2?(d>trackLen-18||d<14):(d<42||d>trackLen-30))c.taken=true});
  boxes.forEach(b=>{const d=((b.s-P.s)%trackLen+trackLen)%trackLen;
@@ -2144,7 +2356,7 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
  $('time').textContent=fmt(raceT);$('kmh').textContent=Math.round(P.speed*3.6);
  $('itemName').textContent=P.rollT>0?'🎰 ???':P.item?ITEMICON[P.item]+' '+P.item:P.triple>0?'🐚×'+P.triple:'—';
  $('coins').textContent='🪙 '+P.coins;$('cam').textContent=['📷 CHASE','📷 HERO','📷 COCKPIT','📷 TV'][camMode];
- $('split').innerHTML=`⏱ BEST ${bestLap?fmt(bestLap):'--:--'}<br>▲ GAP 0.8s · ▼ 1.4s<br>☠ KO ALIVE ${aliveN()}/12`;
+ $('split').innerHTML=`⏱ BEST ${bestLap?fmt(bestLap):'--:--'}<br>▲ GAP 0.8s · ▼ 1.4s<br>☠ KO ALIVE ${aliveN()}/12${profile.adapt!=='—'?'<br>🧠 AI: '+profile.adapt:''}${weather==='storm'?'<br>⛈ STORM':weather==='fog'?'<br>🌫 FOG':''}`;
  $('cup').textContent=`GARUDA CROSS-CUP · ${biome?biome.name:TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;
  $('boostfill').style.width=`${Math.round((P.boost>0?1:P.drift)*100)}%`;
  $('driftlabel').textContent=P.shield>0?'🛡 SHIELD ACTIVE':P.boost>0?'🚀 BOOST!':'DRIFT BOOST';
@@ -2164,7 +2376,12 @@ function render(dt=.016){const T=curT(),p=racers[0],a=at(p.s,p.lat);
  /* KAMERA SINEMATIK LOW-ANGLE (minus gamer pro): mata kamera rendah
     dekat aspal, target naik ke driver — kart terbaca heroik menjulang,
     horizon miring halus ikut drift/steer (dutch tilt), bukan datar. */
- if(SHOT===2){const side=at(p.s+6.4,p.lat+13.6);
+ if(photoMode||replayMode||SHOT===1&&photoMode){
+  const ang=photoMode?photoAng:now*.55,dist=photoMode?photoZoom:16.5;
+  eye=[a.x+Math.sin(a.ang+ang)*dist,a.y+3.1+Math.sin(ang*1.7)*1.1,
+       a.z+Math.cos(a.ang+ang)*dist];
+  target=[a.x,a.y+2.0,a.z];}
+ else if(SHOT===2){const side=at(p.s+6.4,p.lat+13.6);
   eye=[side.x,side.y+2.55,side.z];target=[a.x,a.y+3.0,a.z];}
  else if(camMode===1){const front=at(p.s+11.6,p.lat+5.1);
   eye=[front.x,front.y+1.82,front.z];target=[a.x,a.y+2.18,a.z];}
@@ -2177,7 +2394,7 @@ function render(dt=.016){const T=curT(),p=racers[0],a=at(p.s,p.lat);
  /* kamera spring-damper frame-rate independent + ayunan steer luwes */
  eye[0]+=-a.nx*(p.steerVis||0)*1.15;eye[2]+=-a.nz*(p.steerVis||0)*1.15;
  target[0]+=a.nx*(p.steerVis||0)*2.2;target[2]+=a.nz*(p.steerVis||0)*2.2;
- if(SHOT){camPos=eye;camLook=target}
+ if(SHOT||photoMode||replayMode){camPos=eye;camLook=target}
  else{const lam=[4.6,6.2,11,3.4][camMode];
   camPos=camPos.map((v,i)=>damp(v,eye[i],lam,dt));
   camLook=camLook.map((v,i)=>damp(v,target[i],lam+2.6,dt));}
@@ -2226,7 +2443,8 @@ function render(dt=.016){const T=curT(),p=racers[0],a=at(p.s,p.lat);
  gl.uniformMatrix4fv(loc.m,false,m);
  gl.uniformMatrix4fv(loc.lm,false,mulM(biasM,lightM));
  gl.uniform3f(loc.cam,...eyeS);gl.uniform3f(loc.sky,...T.sky);
- gl.uniform1f(loc.time,now);gl.uniform3f(loc.grade,...(biome?biome.grade:[1,1,1]));gl.uniform1f(loc.wetAmt,biome?biome.wet:.12);
+ gl.uniform1f(loc.time,now);gl.uniform3f(loc.grade,...(biome?biome.grade:[1,1,1]));gl.uniform1f(loc.wetAmt,weather==='storm'?1:biome?biome.wet:.12);
+ gl.uniform1f(loc.fogAmt,fogS);gl.uniform1f(loc.flashAmt,flashS);
  gl.uniform2f(loc.res,cv.width,cv.height);
  gl.uniform1f(loc.useShadow,shadowFBO?1:0);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadowTex);

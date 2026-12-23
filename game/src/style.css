@@ -94,3 +94,57 @@ html,body{margin:0;height:100%;overflow:hidden;background:#4db2f5;font-family:"A
 #combo.on{opacity:1;transform:translateX(-50%) scale(1)}
 #stand{max-width:216px}
 #stand .out{white-space:normal;word-break:break-word;line-height:1.35}
+
+/* REPLAY/PHOTO MODE: letterbox sinematik + frame corners + REC */
+#photo{position:absolute;inset:0;opacity:0;transition:opacity .35s}
+#photo.on{opacity:1}
+#photo:before,#photo:after{content:"";position:absolute;left:0;right:0;height:64px;background:#05070d}
+#photo:before{top:0}#photo:after{bottom:0}
+#photo .bar{position:absolute;left:50%;transform:translateX(-50%);top:14px;
+ font-size:17px;letter-spacing:2px;color:#fff;white-space:nowrap}
+#photo .bar b{color:#ff3b30}
+#photo .hint{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;
+ font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#cfe8ff;white-space:nowrap}
+#photo .corner{position:absolute;width:54px;height:54px;border:4px solid rgba(255,255,255,.92)}
+#photo .tl{top:84px;left:26px;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
+#photo .tr{top:84px;right:26px;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
+#photo .bl{bottom:84px;left:26px;border-right:0;border-top:0;border-radius:0 0 0 14px}
+#photo .br{bottom:84px;right:26px;border-left:0;border-top:0;border-radius:0 0 14px 0}
+/* GARASI/CUSTOM: strip swatch + part terpilih, nempel bawah tengah */
+#garage{position:absolute;left:50%;transform:translateX(-50%) translateY(14px);bottom:118px;
+ opacity:0;transition:opacity .3s,transform .3s;white-space:nowrap;text-align:center;
+ background:linear-gradient(165deg,rgba(16,52,110,.94),rgba(5,18,46,.92));
+ border:2px solid rgba(255,216,61,.9);border-radius:18px;padding:8px 16px;
+ font-family:Arial,sans-serif;font-size:13px;font-weight:800;color:#dff2ff;
+ box-shadow:0 8px 22px rgba(0,8,30,.45)}
+#garage.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#garage .sw{display:inline-block;width:20px;height:20px;border-radius:50%;margin:0 3px;
+ vertical-align:-5px;border:2px solid rgba(255,255,255,.85)}
+#garage .sw.sel{border-color:#ffd83d;box-shadow:0 0 0 2px #ffd83d,0 0 12px #ffd83d}
+#garage b{color:#ffd83d}
+
+#controls{max-width:62%;overflow:hidden;text-overflow:ellipsis}
+#stand{right:16px;max-width:196px}
+#stand .out{font-size:10.5px}
+#ticker{max-width:58%}
+
+/* kelas Starlit orisinal: posisi HUD raksasa, countdown GO meledak */
+#pos{font-size:68px;min-width:112px}
+#center.go{color:#7cfc00;-webkit-text-stroke:4px #14532d;
+ animation:goPop .95s cubic-bezier(.16,1.4,.3,1) both}
+@keyframes goPop{0%{transform:scale(.3) rotate(-6deg);opacity:0}
+ 35%{transform:scale(1.25) rotate(2deg);opacity:1}
+ 70%{transform:scale(1)}100%{transform:scale(1.6);opacity:0}}
+
+body.photo #pos,body.photo #lap,body.photo #time,body.photo #title{opacity:0}
+body.photo #map{bottom:78px}
+body.photo #ticker{bottom:74px}
+body.photo #controls{bottom:122px}
+#photo .tl,#photo .tr{top:158px}
+#photo .bl,#photo .br{bottom:158px}
+#stand{padding-bottom:11px}
+#stand .out{display:block;margin-top:3px;line-height:1.25}
+
+#photo .tl,#photo .bl{left:196px}
+#photo .tr,#photo .br{right:196px}
+#stand .out{opacity:.8}

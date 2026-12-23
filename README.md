@@ -31,7 +31,7 @@ drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
 hazards, surface sectors, coins, and 9 items with a spinning roulette —
 mushroom, gold boost, shell, triple shells, banana, bomb, shield, star,
 lightning. HUD shows position, lap, best lap, gaps, item, speed, standings
-and a sector minimap; 400 lines of live commentary.
+and a sector minimap; 412 lines of live commentary.
 
 Controls: arrows/WASD drive, SHIFT drift (in air: trick; hold straight: charge jump), Q/E lateral dash, T rewind, SPACE item,
 C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
@@ -126,3 +126,17 @@ synthesized audio — continuous saw+square engine through a lowpass
 layered item SFX (coin, boost, shell whistle, banana slip, dash,
 shield, lightning, explosion, countdown, fanfare), starting on the
 first gesture, M mutes. 400 lines of commentary.
+
+Pro-gamer systems (all five gaps closed, original): REPLAY/PHOTO mode
+(V = 14-second slow-motion replay with cinematic orbit, G = frozen photo
+mode with letterbox, frame corners and orbit/zoom); DYNAMIC WEATHER
+(Neon Lagoon cycles rain -> storm with branching lightning, wind gusts
+that shove the kart and worse grip -> fog bank with shader fog swallowing
+the distance); TRACK THAT CHANGES (lap-3 collapsed bridge with rubble in
+the middle of the road and warning lights, plus a secret shortcut gate
+that cuts the corner for a boost once per lap); ADAPTIVE AI (rivals learn
+the player's drift/item/side/aggression profile and counter it — mirror
+drift line, shield wall, block the favourite side, keep distance);
+GARAGE/CUSTOM kart (H opens: 8 paints, low/GT/dragon spoilers, stock/
+gold-ring/neon wheels, flame/bolt decals, underglow, saved to
+localStorage). 412 lines of live commentary.

@@ -398,5 +398,17 @@ export const COMMENTARY=[
 "Winner's face, loser's face — every driver tells the story!",
 "City skyline, grandstands, crowds — the world is alive tonight!",
 "Hear that engine climb as the boost ignites!",
-"Dutch tilt through the corner, horizon leaning with the drift!"
+"Dutch tilt through the corner, horizon leaning with the drift!",
+"Replay that overtake in slow motion, cinematic orbit and all!",
+"Photo mode frozen mid-drift — frame it, that is a poster shot!",
+"Lightning splits the Neon Lagoon sky, storm cell overhead!",
+"Wind gusts shove the karts sideways through the storm!",
+"Fog bank swallowing the circuit, follow the neon edge lights!",
+"The bridge is DOWN — rubble in the middle of the road!",
+"Secret shortcut gate on the right, corner cut for the brave!",
+"The rivals have studied your drift style and mirror your line!",
+"AI adapted — shield wall up against your item barrage!",
+"Custom paint, GT wing, gold rings — that kart is unmistakably yours!",
+"Underglow blazing through the final lap, style points secured!",
+"Garage-built, race-proven — every part chosen by the driver!"
 ];
