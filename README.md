@@ -31,7 +31,7 @@ drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
 hazards, surface sectors, coins, and 9 items with a spinning roulette —
 mushroom, gold boost, shell, triple shells, banana, bomb, shield, star,
 lightning. HUD shows position, lap, best lap, gaps, item, speed, standings
-and a sector minimap; 388 lines of live commentary.
+and a sector minimap; 400 lines of live commentary.
 
 Controls: arrows/WASD drive, SHIFT drift (in air: trick; hold straight: charge jump), Q/E lateral dash, T rewind, SPACE item,
 C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
@@ -108,3 +108,21 @@ talons; staged whole in shots 2 and 4, clean out of frame in 1 and
 following the nose slope in four embedded segments, not a floating
 plate. Standings OUT line shortened so it never overflows. 388 lines
 of commentary.
+
+Pro-gamer pass (closing the five professional minuses): cinematic
+low-angle camera — eye near the asphalt, target raised to the driver,
+horizon Dutch-tilting with drift/steer, explosion camera kick. Dense
+living background — 265 roadside props, 340 grass tufts, 72 background
+trees, 54-building skyline, plus animated trackside crowds jumping and
+waving behind the fences with festival string lights. Big readable
+explosions — layered fireball core, expanding shockwave rings, radial
+flame tongues, flying debris and a rising smoke column on bomb, shell,
+knockout and staged blast. Expressive characters — living eyes, brows
+and mouth over the visor (star eyes + wide grin + arms raised when
+winning/boosting, X eyes + frown + dizzy stars + head shake when hit,
+knocked out or losing, fanfare/lose stingers at the finish). Full
+synthesized audio — continuous saw+square engine through a lowpass
+(pitch follows speed/boost), bandpass tire hiss while drifting, and
+layered item SFX (coin, boost, shell whistle, banana slip, dash,
+shield, lightning, explosion, countdown, fanfare), starting on the
+first gesture, M mutes. 400 lines of commentary.

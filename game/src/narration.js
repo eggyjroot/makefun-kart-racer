@@ -386,5 +386,17 @@ export const COMMENTARY=[
 "Feel that FOV stretch as the boost kicks the horizon wide!",
 "Talons out, crest swept — the Guardian guards the leader!",
 "Shoulder to shoulder at speed, nobody lifts through here!",
-"The whole field is a blur of helmets, scarves and sparks!"
+"The whole field is a blur of helmets, scarves and sparks!",
+"Low camera, hero kart towering — that is a cinematic angle!",
+"The crowd is bouncing along the fences, flags everywhere!",
+"Explosion on the apex — fireball, shockwave, debris flying!",
+"Look at that grin through the visor, arms in the air!",
+"Dizzy stars over that helmet after the shell hit!",
+"Engine screaming, tires howling through the drift!",
+"Festival lights strung over a packed, living circuit!",
+"That blast shook the camera — what an impact!",
+"Winner's face, loser's face — every driver tells the story!",
+"City skyline, grandstands, crowds — the world is alive tonight!",
+"Hear that engine climb as the boost ignites!",
+"Dutch tilt through the corner, horizon leaning with the drift!"
 ];
