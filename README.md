@@ -1,0 +1,22 @@
+# Garuda Grand Prix — Kart Racer
+
+Real WebGL 3D kart racer with studio GLB models: hero + 11 rivals use five
+Kenney Car Kit kart/driver variants (CC0, see `game/assets/CREDITS.txt`),
+wheels spin and front wheels steer; Racing Kit GLB trees, grandstands,
+tents and billboards dress the circuit. Poly Haven CC0 PBR textures feed a
+clearcoat car-paint shader (GGX, anisotropic chrome/carbon, sheen, wet
+asphalt, PCF shadows, ACES tonemap) over a dense living world: layered pine
+hills, village, harbour, waterfall, ferris wheel, windmill, lighthouse,
+animated clouds/birds/crowd/flags, butterflies and falling petals.
+
+Gameplay: 12 karts, 3 laps, 8-track Garuda Cup with championship points,
+drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
+hazards, surface sectors, coins, and 9 items with a spinning roulette —
+mushroom, gold boost, shell, triple shells, banana, bomb, shield, star,
+lightning. HUD shows position, lap, best lap, gaps, item, speed, standings
+and a sector minimap; 322 lines of live commentary.
+
+Controls: arrows/WASD drive, SHIFT drift (in air: trick), SPACE item,
+C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
+F AI difficulty, R reset, 1-8 track, ENTER next track after finishing.
+Gamepad and touch controls supported. Serve `game/` statically; no library.

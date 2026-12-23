@@ -1,0 +1,10 @@
+PBR textures: Poly Haven CC0 1.0 (no attribution required, credited anyway)
+asphalt_pit_lane, leafy_grass, rock_face_03, oak_wood_planks, sand_01
+Diffuse 2K; normal+AO+roughness packed (RGB=normal RG + AO, A=roughness).
+
+3D models (GLB/glTF studio): Kenney CC0 1.0 (no attribution required, credited anyway)
+- Car Kit 3.1 (https://kenney.nl/assets/car-kit): kart-oobi, kart-oodi, kart-ooli,
+  kart-oopi, kart-oozi (kart + driver character + wheels) + colormap.png
+- Racing Kit (https://kenney.nl/assets/racing-kit): treeLarge, treeSmall,
+  grandStandCovered, billboard, tent
+License: Creative Commons Zero (CC0) http://creativecommons.org/publicdomain/zero/1.0/
