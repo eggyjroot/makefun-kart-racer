@@ -378,5 +378,13 @@ export const COMMENTARY=[
 "Tire smoke pours off the drift as the combo window ticks down!",
 "Golden boost, feather gate armed — showtime is fully lit!",
 "Style is speed in the Garuda Cross-Cup — chain or fall behind!",
-"One more stylish action and the multiplier maxes out!"
+"One more stylish action and the multiplier maxes out!",
+"Speed lines streak past — that is full-throttle commitment!",
+"The Guardian spreads its wings like a golden storm overhead!",
+"Visors down, crests up — every driver means business now!",
+"Twin stripes on the nose and the kart is absolutely flying!",
+"Feel that FOV stretch as the boost kicks the horizon wide!",
+"Talons out, crest swept — the Guardian guards the leader!",
+"Shoulder to shoulder at speed, nobody lifts through here!",
+"The whole field is a blur of helmets, scarves and sparks!"
 ];

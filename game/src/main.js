@@ -601,6 +601,7 @@ let badge='',badgeT=0,slipOn=false;
 let cupPts=new Array(12).fill(0),bestLap=0,lapStart=0,lastLapT=0,sectorT=[0,0,0],paused=false,muted=false,diff=1;
 let ramps=[],bombs=[],audioCtx=null,koCount=0,rings=[],ringCombo=0;
 let featherGate={s:180,lat:0},featherCombo=0; /* GARUDA GUARDIAN */
+let guardianDs=-40,guardianLat=9;
 /* GARUDA SHOWTIME: rantai aksi gaya (drift/trick/ring/feather/overtake/
    launcher/grind) dalam jendela 4 dtk menaikkan multiplier x1..x8;
    x5 = SHOWTIME boost emas + confetti + koin bonus. Orisinal. */
@@ -949,7 +950,7 @@ function drawStand(){const sorted=[...racers].sort((a,b)=>b.total-a.total);
  const myPos=sorted.indexOf(racers[0])+1;
  if(myPos>5)rows.push(`<div class="me">${myPos} <span class="dot" style="background:${rgb(racers[0].col)}"></span>YOU</div>`);
  const outs=racers.filter(r=>r.out).sort((a,b)=>a.koOrder-b.koOrder);
- if(outs.length)rows.push(`<div class="out">☠ OUT ×${outs.length}: ${outs.slice(-3).map(r=>r.name).join(', ')}</div>`);
+ if(outs.length)rows.push(`<div class="out">☠ OUT ×${outs.length}: ${outs.slice(-2).map(r=>r.name).join(', ')}</div>`);
  else if(racers[0].lap<3&&myPos>aliveN()-3)rows.push('<div class="danger">⚠ KNOCKOUT ZONE!</div>');
  $('stand').innerHTML=rows.join('');}
 function drawMap(){const c=$('map'),x=c.getContext('2d');x.clearRect(0,0,190,150);
@@ -1557,33 +1558,74 @@ function drawRails(){
    cyl(F,0,-.34,0,.11,3.25,[.10,.42,.95],9,8,'z');
    if(Math.round(d/3.1)%4===0)cyl(ID,a.x,a.y+.6,a.z,.14,1.25,[.12,.35,.85],9,8);}
 }
+function drawSpeedLines(){
+ /* SENSASI KECEPATAN (minus gamer): streak angin panjang di sisi trek +
+    dash tepi jalan melesat, intensitas ikut speed/boost/showtime/drift.
+    Selalu di lateral luar garis hero — nol menutup subjek/HUD. */
+ const p=racers[0],sp=Math.abs(p.speed);
+ const inten=clamp((sp-17)/17,0,1)+(p.boost>0?.45:0)+(showtime>0?.35:0)+(p.drift>.3?.25:0);
+ if(inten<.08)return;
+ const cols=[[1,1,1],[.55,.92,1],[1,.82,.18]];
+ for(let i=0;i<46;i++){const sd=i%2?1:-1;
+  const lat=sd*(5.6+(i%7)*.92),h=.45+((i*37)%52)/10;
+  const ds=((i*29-now*(58+sp*2.4))%104+104)%104-44;
+  if(ds>5&&ds<19&&sd>0)continue; /* jangan tabrak kamera hero */
+  const a=at(p.s+ds,p.lat*.35+lat),F=frame(a.x,a.y+h,a.z,a.ang);
+  box(F,0,0,0,.075,.075,5.5+inten*8.5+(i%4)*1.3,cols[i%3],12);}
+ for(let i=0;i<22;i++){const sd=i%2?1:-1;
+  const ds=((i*17-now*(66+sp*2.6))%92+92)%92-40;
+  const a=at(p.s+ds,sd*8.75),F=frame(a.x,a.y+.16,a.z,a.ang);
+  box(F,0,0,0,.30,.07,6.5+inten*5,i%3?[1,1,1]:[1,.78,.10],12);}}
 function drawDynamicRest(){
+ drawSpeedLines();
  /* GARUDA GUARDIAN (temuan besar orisinal): pengawal emas raksasa
     bersayap mengepak mengawal di atas-belakang pemain, menjatuhkan
     feather gate di depan. Badan/kepala/paruh/mahkota/sayap beruas/
     ekor berlapis — terbaca siluet garuda dari jauh, bukan prop kotak. */
- {const p=racers[0],ga=at(p.s-44,10+Math.sin(now*.32)*4);
+ {const p=racers[0],ga=at(p.s+guardianDs,guardianLat+Math.sin(now*.32)*3);
   const flap=Math.sin(now*3.4)*.42,bob=Math.sin(now*1.7)*.8;
-  const F=frame(ga.x,ga.y+12+bob,ga.z,ga.ang,Math.sin(now*.32)*.10,0,1.38);
-  const GOLD=[1,.72,.12],GOLD2=[1,.55,.06],CREAM=[1,.93,.78],RED=[.85,.16,.12];
-  sph(F,0,0,0,2.15,GOLD,14,.82,.78,1.55);                 /* badan */
-  sph(F,0,-.55,.55,1.55,CREAM,14,.72,.72,1.25);           /* dada krem */
-  sph(F,0,1.55,2.55,1.18,CREAM,14,.95);                   /* kepala */
-  sph(F,0,1.28,3.85,.55,[1,.62,.08],12,.72,.78,1.55);     /* paruh runcing ke depan */
-  sph(F,0,.92,4.35,.34,[.92,.42,.05],12,.9,.8,1.1);       /* ujung paruh menekuk turun */
-  for(let i=-2;i<=2;i++)sph(F,i*.40,2.72-Math.abs(i)*.16,2.05-Math.abs(i)*.30,.34,
-   RED,14,.34,.55,1.9);                                   /* mahkota menyapu ke belakang */
-  for(const sd of[-1,1]){sph(F,sd*.62,1.85,3.35,.20,[.08,.08,.12],8); /* mata */
-   for(let w=0;w<5;w++){const lift=flap*(1+w*.42);
-    sph(F,sd*(2.0+w*1.95),.85+lift+w*.34,-.15-w*.62,1.70-w*.16,
-     w%2?GOLD2:GOLD,14,.26,1.5,.82);}                      /* sayap lebar beruas mengepak */
-   cyl(F,sd*.80,-1.95,.35,.19,1.15,GOLD2,12,8);            /* kaki tertekuk rapi */
-   for(let tI=-1;tI<=1;tI++)sph(F,sd*.80+tI*.32,-2.62,.72,.17,[1,.62,.08],12,.7,.7,1.5);}
-  for(let i=-3;i<=3;i++)sph(F,i*.78,-.15+Math.abs(i)*.10,-3.55,1.12,
-   i%2?RED:GOLD2,14,.24,.58,1.85);                        /* ekor kipas lebar berlapis */
-  torus(F,0,3.30,2.45,.82,.11,GOLD,16);                   /* halo mahkota */
+  const F=frame(ga.x,ga.y+12.6+bob,ga.z,ga.ang,Math.sin(now*.32)*.10,-.06,1.52);
+  const GOLD=[1,.72,.12],GOLD2=[.92,.48,.05],CREAM=[1,.93,.78],RED=[.82,.13,.10],
+   DARK=[.30,.16,.05],AMBER=[1,.62,.05];
+  /* badan memanjang atletis + leher + dada berpelat — gagah, bukan bulat jinak */
+  sph(F,0,0,-.3,2.05,GOLD,14,.62,.70,2.20);
+  sph(F,0,.55,1.55,1.35,GOLD,14,.85,.78,1.25);             /* leher/dada atas */
+  for(let i=0;i<4;i++)sph(F,0,.62-i*.52,1.95-i*.34,1.02-i*.10,
+   i%2?RED:CREAM,14,.42,1.02,.62);                         /* pelat dada berlapis */
+  sph(F,0,1.72,2.72,1.02,CREAM,14,.98,.92,1.08);           /* kepala */
+  for(let i=0;i<11;i++){const a=i/11*6.2832;               /* ruff bulu leher */
+   sph(F,Math.cos(a)*1.02,1.18+Math.sin(a)*.72,2.18,.42,i%2?GOLD2:RED,14,.55,.5,1.7);}
+  sph(F,0,1.46,4.05,.48,AMBER,12,.55,.55,2.25);            /* paruh atas panjang runcing */
+  sph(F,0,1.02,4.85,.27,[.88,.38,.04],12,1.15,.60,1.35);    /* kait paruh menekuk tajam */
+  sph(F,0,1.02,3.72,.36,[.95,.52,.06],12,.55,.62,1.45);    /* paruh bawah */
+  for(const sd of[-1,1]){
+   box(F,sd*.54,2.34,3.52,.82,.20,.34,DARK,14,sd*.25,sd*-.52); /* alis garang miring */
+   sph(F,sd*.56,2.02,3.58,.23,AMBER,12);                   /* mata amber menyala */
+   sph(F,sd*.56,2.02,3.78,.115,[.05,.04,.06],8);           /* pupil */
+   sph(F,sd*.50,2.12,3.82,.045,[1,1,1],12);}
+  for(let i=-2;i<=2;i++)                                   /* jambul panjang menyapu naik */
+   box(F,i*.34,3.05-Math.abs(i)*.22,1.55-Math.abs(i)*.28,.24,.42,3.1-Math.abs(i)*.45,
+    i%2?RED:GOLD,14,i*.16,0,.58);
+  torus(F,0,3.55,2.35,1.05,.10,GOLD,12);                   /* cakram surya */
+  for(let i=0;i<8;i++){const a=i/8*6.2832;                 /* sinar surya */
+   sph(F,Math.cos(a)*1.38,3.55+Math.sin(a)*1.38,2.35,.20,GOLD,12,.5,.5,1.4);}
+  for(const sd of[-1,1]){
+   /* sayap: bulu primer panjang berlapis menyapu ke belakang, ujung gelap */
+   for(let w=0;w<7;w++){const lift=flap*(.55+w*.55);
+    box(F,sd*(2.45+w*1.42),1.05+lift+w*.20,-.25-w*.58,3.55-w*.20,.17,.66-w*.045,
+     w>4?DARK:w%2?GOLD2:GOLD,14,sd*(.16+w*.055),sd*(.14+flap*.34));}
+   for(let w=0;w<5;w++)                                    /* covert row atas */
+    sph(F,sd*(1.85+w*1.35),1.42+flap*(.5+w*.5)+w*.18,.28-w*.42,1.05-w*.10,
+     w%2?GOLD:GOLD2,14,.30,1.45,.85);
+   sph(F,sd*.82,-1.28,.55,.58,GOLD2,14,.95,.70,1.1);        /* paha berbulu */
+   limb(F,[[sd*.82,-1.62,.70],[sd*.88,-2.02,1.02]],.19,AMBER,12);
+   for(let tI=-1;tI<=1;tI++)                               /* cakar melengkung ke depan */
+    sph(F,sd*.88+tI*.32,-2.18,1.42-Math.abs(tI)*.18,.18,AMBER,12,.60,.60,1.9);}
+  for(let i=-3;i<=3;i++)                                   /* ekor panjang berlapis */
+   box(F,i*.62,-.55+Math.abs(i)*.14,-4.45,.52,.16,3.6-Math.abs(i)*.35,
+    i%2?RED:GOLD2,14,i*.15,0,-.34);
   for(let i=0;i<10;i++){const a=now*2.1+i/10*6.2832;      /* bulu emas mengorbit */
-   sph(F,Math.cos(a)*4.6,-1.6+Math.sin(now*2.6+i)*.7,Math.sin(a)*4.6,.30,GOLD,12,.45,.8,1.6);}}
+   sph(F,Math.cos(a)*5.0,-1.8+Math.sin(now*2.6+i)*.7,Math.sin(a)*5.0,.30,GOLD,12,.45,.8,1.6);}}
  /* FEATHER GATE: cincin bulu emas di depan pemain */
  {const a=at(featherGate.s,featherGate.lat);
   const ahead=((featherGate.s-racers[0].s)%trackLen+trackLen)%trackLen;
@@ -1698,9 +1740,31 @@ function drawKart(r){const a=at(r.s,r.lat);
   sph(F,0,3.02,-.22,.60,C,9,.60,1.04,1.04);               /* helm kubah */
   box(F,0,3.34,-.22,.20,.10,1.05,[.97,.97,.97],8);        /* stripe helm */
   box(F,0,3.30,-.22,.09,.12,1.08,[1,.82,.12],12);
-  /* detail kart authored rapi: stripe hidung, lampu, roundel, knalpot, antena */
-  box(F,0,.84,1.78,.34,.06,1.05,[.97,.97,.97],8,0,0,-.10);
-  box(F,0,.87,1.78,.14,.07,1.08,[1,.82,.12],12,0,0,-.10);
+  /* KARAKTER NAIK KELAS (Kenney tetap): visor kaca melengkung + highlight,
+     chin guard, ear pod, shoulder pad, crest khas per racer (idx%4) —
+     identitas pembalap pro terbaca di frame, wajah tidak tertutup total */
+  sph(F,0,2.14,.40,.50,[.06,.16,.34],17,.36,1.08,.56);     /* visor di mata */
+  box(F,-.18,2.23,.64,.50,.07,.06,[.80,.95,1],12,0,.18);   /* kilau visor */
+  sph(F,0,1.80,.36,.44,shade(C,.82),9,.48,.96,.64);        /* chin guard */
+  box(F,0,1.74,.60,.42,.09,.08,[1,.82,.12],12);            /* trim dagu emas */
+  for(const sd of[-1,1]){
+   cyl(F,sd*.60,3.00,-.22,.21,.16,shade(C,.7),9,16,'x');   /* ear pod */
+   cyl(F,sd*.68,3.00,-.22,.11,.08,[1,.82,.12],12,14,'x');
+   sph(F,sd*.80,2.38,-.30,.42,C,9,.72,.95,1.05);           /* shoulder pad */
+   sph(F,sd*.80,2.52,-.30,.34,[.97,.97,.97],8,.42,.95,1.0);}
+  if(r.idx%4===0)for(let i=0;i<4;i++)                      /* crest fin menyapu */
+   box(F,0,3.52+i*.05,-.05-i*.34,.10,.52-i*.07,.46,[1,.82,.12],12,0,0,-.42);
+  else if(r.idx%4===1)for(const sd of[-1,1])               /* twin horn */
+   box(F,sd*.44,3.52,-.30,.13,.62,.30,[.97,.97,.97],8,0,sd*-.55);
+  else if(r.idx%4===2)for(let i=-2;i<=2;i++)               /* mohawk spike */
+   box(F,i*.17,3.58-Math.abs(i)*.07,-.24,.11,.50-Math.abs(i)*.08,.34,shade(C,1.3),9,0,i*.22);
+  else torus(F,0,3.72,-.22,.34,.055,[1,.82,.12],12,.5);    /* halo ring */
+  /* STRIPE HIDUNG RAPI: twin stripe flush mengikuti kemiringan hidung
+     4 segmen tertanam tipis + pinstripe emas — bukan plat melayang */
+  for(let i=0;i<4;i++){const zz=1.24+i*.28,yy=1.07-i*.078;
+   for(const sd of[-1,1]){
+    box(F,sd*.18,yy,zz,.24,.032,.38,[.99,.99,.99],12,0,0,.27);
+    box(F,sd*.345,yy-.014,zz,.05,.03,.38,[1,.82,.12],12,0,0,.27);}}
   for(const sd of[-1,1]){sph(F,sd*.58,.72,2.00,.13,[.85,.95,1],17);   /* headlight */
    box(F,sd*.60,.74,-2.04,.42,.16,.08,[1,.14,.10],12);               /* taillight */
    cyl(F,sd*1.16,.74,-.15,.31,.07,[.97,.97,.97],8,20,'x');           /* roundel */
@@ -1891,15 +1955,16 @@ function drawKart(r){const a=at(r.s,r.lat);
   sph(F,Math.cos(a)*2.2,1.9+Math.sin(now*7+i)*.3,Math.sin(a)*2.2,.2,[1,.78,.08],8);}}
 /* ---- staging screenshot: fitur dibuktikan di frame ---- */
 function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
+ guardianDs=[-58,-40,-74,-40][SHOT-1];guardianLat=[15,9,19,9][SHOT-1];
  const P=racers[0];
  const place=(r,ds,lat,sp)=>{r.s=P.s+ds;r.total=P.total+ds;r.lat=lat;r.speed=sp};
- if(SHOT===1){setPhase(1);camMode=1;P.s=36;P.total=P.s+trackLen;P.lat=-2;P.speed=27;P.item='SHELL';P.coins=7;P.lap=2;
+ if(SHOT===1){setPhase(1);camMode=1;P.s=36;P.total=P.s+trackLen;P.lat=-2;P.speed=31;P.drift=.62;P.item='SHELL';P.coins=7;P.lap=2;
   racers.forEach((r,i)=>{if(i)place(r,i===1?24:i===2?34:-9-i*5.2,[0,-4.2,3.6,-5,5,-2.5,2.5,-5.2,5.2,-3,3][i],26)});
   P.pending='TRIPLE';P.rollT=.8;P.triple=2;P.steerVis=.38;P.yawVis=-.09;P.roll=-.16;P.latVel=3.4;P.headYaw=.18;cupPts[0]=27;bestLap=64.32;
   [9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
   say('KNOCKOUT CUT — Intan, Yoga, Maya eliminated! Warped to VOLCANO SUNSET!');
   showBadge('☠ KNOCKOUT! 9 SURVIVE · 🌀 VOLCANO');}
- if(SHOT===2){setPhase(2);camMode=1;P.s=trackLen*.47;P.total=P.s+trackLen;P.lat=-.6;P.speed=34;P.drift=.35;
+ if(SHOT===2){setPhase(2);camMode=1;P.s=trackLen*.47;P.total=P.s+trackLen;P.lat=-.6;P.speed=36;P.drift=.35;
   P.boost=.25;P.item='MUSHROOM';P.coins=12;P.lap=2;
   racers.forEach((r,i)=>{if(i)place(r,i<=4?24+i*5:-6-i*3.6,(i%3-1)*4.2,29)});
   [9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
@@ -1912,7 +1977,7 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   rings[0].s=P.s+28;rings[0].lat=-.6;rings[0].cd=0;rings[1].s=P.s+50;rings[1].lat=2.2;rings[1].cd=0;
   say('GLIDE TRANSFORM — thread the SKY RINGS for combo boost!');
   showBadge('🪽 GLIDE + ⭕ SKY RING ×2');}
- if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=29;P.shield=6;
+ if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=33;P.drift=.45;P.shield=6;
   P.item='SHIELD';P.coins=15;P.lap=3;P.steerVis=-.30;P.yawVis=.07;P.roll=.12;
   racers.forEach((r,i)=>{if(i)place(r,i<=3?18+i*6:-4-i*3.6,(i%3-1)*4.4,27)});
   /* shell hijau TIDAK staged di jalan lagi (terbaca pohon kecil hijau
@@ -1922,7 +1987,7 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
   [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
   say('GOLDEN SUMMIT FINAL — knockout duel, only 6 survive, fireworks!');
   showBadge('🏁 GOLDEN FINAL · ☠ 6 SURVIVE');}
- if(SHOT===4){camMode=1;P.s=trackLen*.80;P.total=P.s+trackLen*2;P.lat=0;P.speed=36;
+ if(SHOT===4){camMode=1;P.s=trackLen*.80;P.total=P.s+trackLen*2;P.lat=0;P.speed=38;
   P.boost=1.2;P.star=2;P.item='STAR';P.coins=18;P.lap=3;P.steerVis=.22;P.yawVis=-.05;P.roll=-.09;
   racers.forEach((r,i)=>{if(i)place(r,-6-i*4.5,(i%3-1)*4.2,28)});
   racers[3].shrink=4;racers[4].shrink=4;bestLap=62.54;cupPts[0]=42;
@@ -1953,18 +2018,21 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
  $('driftlabel').textContent=P.shield>0?'🛡 SHIELD ACTIVE':P.boost>0?'🚀 BOOST!':'DRIFT BOOST';
  drawMap();drawStand();badgeT=99;$('badge').style.opacity=1;
  showCombo=[3,4,5,6][SHOT-1];showtime=SHOT>=3?5:0;comboHud();
- for(let i=0;i<26;i++){const a=at(P.s-2,P.lat);
-  burst(a.x,a.y+.5,a.z,SHOT===2?[.75,.3,1]:[.85,.95,1],1,4,3,.8,.17)}}
+ /* jejak asap ban + spark drift membuktikan kecepatan di frame */
+ for(let i=0;i<20;i++){const a=at(P.s-2.6-i*.85,P.lat+Math.sin(i*1.7)*1.15);
+  burst(a.x,a.y+.32+((i*13)%10)/26,a.z,i%5?[.55,.57,.62]:[1,.78,.18],1,1.8,1.0,1.4,.12)}
+ for(let i=0;i<10;i++){const a=at(P.s-2.2-i*.7,P.lat+(i%2?1.25:-1.25));
+  burst(a.x,a.y+.32,a.z,SHOT===2?[.75,.3,1]:[.45,.85,1],1,1.8,1.2,1.2,.11)}}
 /* ---- render + kamera dinamis ---- */
 let staticVerts=null;
 let camPos=[0,14,-30],camLook=[0,2,0],fovS=1.05,shakeS=0;
 function render(dt=.016){const T=curT(),p=racers[0],a=at(p.s,p.lat);
  const behind=at(p.s-12,p.lat*.55+2.9);
  let eye,target;
- if(SHOT===2){const side=at(p.s+6.5,p.lat+14.5);
-  eye=[side.x,side.y+4.6,side.z];target=[a.x,a.y+2.6,a.z];}
- else if(camMode===1){const front=at(p.s+11.2,p.lat+5.4);
-  eye=[front.x,front.y+3.35,front.z];target=[a.x,a.y+1.75,a.z];}
+ if(SHOT===2){const side=at(p.s+6.0,p.lat+13.2);
+  eye=[side.x,side.y+3.9,side.z];target=[a.x,a.y+2.5,a.z];}
+ else if(camMode===1){const front=at(p.s+10.3,p.lat+4.7);
+  eye=[front.x,front.y+2.72,front.z];target=[a.x,a.y+1.58,a.z];}
  else if(camMode===2){eye=[a.x-a.tx*3.0+a.nx*1.2,a.y+4.6,a.z-a.tz*3.0+a.nz*1.2];
   const f=at(p.s+42,p.lat*.4);target=[f.x,f.y+1.9,f.z];}
  else if(camMode===3){const side=at(p.s-6,p.lat+30);
@@ -1990,8 +2058,9 @@ function render(dt=.016){const T=curT(),p=racers[0],a=at(p.s,p.lat);
  const dynShadowEnd=verts.length/10;
  for(const q of parts)sph(ID,q.x,q.y,q.z,q.size*(q.life/q.max),q.col,12);
  const asp=cv.width/cv.height;
- const fovT=(camMode===2?1.18:camMode===1?.98:1.05)+(p.boost>0?.13:0)
-  +clamp(Math.abs(p.speed)/220,0,.07);
+ const fovT=(camMode===2?1.26:camMode===1?1.05:1.12)+(p.boost>0?.17:0)
+  +(showtime>0?.07:0)+(p.drift>.3?.05:0)
+  +clamp(Math.abs(p.speed)/170,0,.17); /* FOV agresif: ngebut terasa */
  fovS=SHOT?fovT:damp(fovS,fovT,3.6,dt);const fov=fovS; /* FOV bernapas luwes */
  const m=mulM(persp(fov,asp,.1,900),look(eyeS,camLook,[0,1,0]));
  const stride=10*4;

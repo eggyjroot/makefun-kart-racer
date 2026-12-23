@@ -31,7 +31,7 @@ drift mini-turbo (3 tiers), slipstream, ramp + air trick, boost pads, slime
 hazards, surface sectors, coins, and 9 items with a spinning roulette —
 mushroom, gold boost, shell, triple shells, banana, bomb, shield, star,
 lightning. HUD shows position, lap, best lap, gaps, item, speed, standings
-and a sector minimap; 368 lines of live commentary.
+and a sector minimap; 388 lines of live commentary.
 
 Controls: arrows/WASD drive, SHIFT drift (in air: trick; hold straight: charge jump), Q/E lateral dash, T rewind, SPACE item,
 C camera (chase/hero/cockpit/TV), B rear view, P pause, M sound,
@@ -90,3 +90,21 @@ joins the particle life. Neatness pass: triple-shell orbit and shield
 rings slimmed so they never cover the hero, the staged banana moved off
 the racing line, and the Guardian reshaped with a swept crest, pointed
 beak, wider layered wings and a fan tail. 380 lines of commentary.
+
+Gamer-feel pass (closing the four gamer minuses): aggressive speed
+sensation — wind speed-lines and road-edge dashes stream past at
+intensity tied to speed/boost/showtime/drift, FOV stretches wider
+under boost, hero camera sits lower and closer, staged speeds read
+112-137 km/h with tire-smoke/spark trails. Characters level up over
+the Kenney base: curved glass visor with highlight, chin guard with
+gold trim, ear pods, shoulder pads and a per-racer crest (fin, twin
+horns, mohawk spikes or halo ring by racer index). The Guardian is
+reshaped majestic, not tame: athletic flattened body, layered chest
+plates, neck ruff, fierce angled brows, glowing amber eyes, long
+hooked beak, swept crest feathers, sun disc with rays, seven long
+primary wing feathers with dark tips, long layered tail and tucked
+talons; staged whole in shots 2 and 4, clean out of frame in 1 and
+3. The nose stripe is now a flush twin stripe with gold pinstripes
+following the nose slope in four embedded segments, not a floating
+plate. Standings OUT line shortened so it never overflows. 388 lines
+of commentary.
