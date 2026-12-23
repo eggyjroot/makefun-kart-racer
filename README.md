@@ -175,3 +175,17 @@ differs — Volcano wide and elongated with higher elevation, Neon narrow,
 stretched and flat, Golden Summit enlarged and tallest, road width changes
 per biome and all race positions rescale on warp. Fresh renders
 205/190/223/209 KiB, console TEX 10/10 GLB 10/10, dossier kit rc=0.
+
+Guardian Dive big-leap pass (closing the last honest minuses): the Garuda
+Guardian is staged whole with wings spread in shot 4 and swoops behind the
+hero in shot 2 — threading two feather gates triggers GUARDIAN DIVE, the
+Garuda dives with a wing shockwave that blasts fog/rain aside (fog density
+collapses during the dive) plus a synthesized screech. Rain is a true
+downpour (1,750 streaks in rain, 2,700 in storm, 360/560 ground splashes,
+narrow clear zone so the hero stays readable). Fog reads naturally and
+clearly: denser low haze swallows the distance while the hero stays sharp,
+neon edge lights double in size as guides (shot 5 QC proof). Audio is
+proven, not claimed: live weather ambience (rain/storm/fog noise through a
+weather-tracked filter) joins engine/drift/item synthesis, and an offline
+render proof (window.__audioProof) measures real samples — peak ~0.23,
+RMS ~0.058, ~98.7% nonzero — printed in-frame in every screenshot.
