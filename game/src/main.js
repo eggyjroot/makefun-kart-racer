@@ -594,24 +594,42 @@ let racers=[],coins=[],boxes=[],shells=[],bananas=[],pads=[],puddles=[],parts=[]
 let state='count',countT=3.6,raceT=0,camMode=0,commentIdx=0,commentT=0,finished=false,now=0;
 let badge='',badgeT=0,slipOn=false;
 let cupPts=new Array(12).fill(0),bestLap=0,lapStart=0,lastLapT=0,sectorT=[0,0,0],paused=false,muted=false,diff=1;
-let ramps=[],bombs=[],audioCtx=null;
+let ramps=[],bombs=[],audioCtx=null,koCount=0;
+const aliveN=()=>racers.filter(r=>!r.out).length;
 const SHOT=+new URLSearchParams(location.search).get('shot')||0;
 function reset(){staticVerts=null;buildTrack();racers=[];coins=[];boxes=[];shells=[];bananas=[];pads=[];puddles=[];parts=[];
- state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];phase=0;biome=null;weather='clear';history=[];dashReq=0;rewindReq=false;
+ state='count';countT=3.6;raceT=0;finished=false;lapStart=0;lastLapT=0;bombs=[];koCount=0;phase=0;biome=null;weather='clear';history=[];dashReq=0;rewindReq=false;
  ramps=[.16,.36,.58,.79].map(f=>({s:f*trackLen,lat:0}));
  for(let i=0;i<12;i++){const row=Math.floor(i/2),col=i%2;
   racers.push({idx:i,name:NAMES[i],col:COLS[i],skin:SKIN[i%4],s:-row*9-6,lat:col?3.4:-3.4,speed:0,
    skill:.90+rnd()*.14,spin:0,shield:0,lap:1,total:-row*9-6,drift:0,boost:0,item:null,coins:0,
-   wheel:rnd()*6,steerVis:0,roll:0,pitch:0,bob:rnd()*6,prevSpeed:0,latVel:0,yawVis:0,susp:0,suspV:0,accelS:0,spinAng:0,trickT:0,headYaw:0,leanS:0,slime:0,star:0,rollT:0,pending:null,triple:0,air:0,airY:0,trick:0,gold:0,shrink:0,prevLap:1,gateCd:0,charge:0,grind:0,dashCd:0});}
+   wheel:rnd()*6,steerVis:0,roll:0,pitch:0,bob:rnd()*6,prevSpeed:0,latVel:0,yawVis:0,susp:0,suspV:0,accelS:0,spinAng:0,trickT:0,headYaw:0,leanS:0,slime:0,star:0,rollT:0,pending:null,triple:0,air:0,airY:0,trick:0,gold:0,shrink:0,prevLap:1,gateCd:0,charge:0,grind:0,dashCd:0,wing:0,wingT:0,out:false,koOrder:0});}
  for(let i=0;i<90;i++)coins.push({s:i/90*trackLen,lat:Math.sin(i*2.7)*4.2,taken:false});
  for(let i=0;i<28;i++)boxes.push({s:(i+.5)/28*trackLen,lat:(i%3-1)*4,taken:0});
  for(let i=0;i<14;i++)pads.push({s:(i+.28)/14*trackLen,lat:(i%3-1)*3.6});
  for(let i=0;i<12;i++)puddles.push({s:(i+.68)/12*trackLen,lat:((i*37)%9)-4});
  $('cup').textContent=`GARUDA CUP · ${TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;
- say(`Welcome to ${TRACKS[trackIdx].name}! Twelve karts, three laps, one Garuda Cup.`);
+ say(`Welcome to ${TRACKS[trackIdx].name}! Twelve karts, KNOCKOUT cuts each lap, wings transform in the air!`);
  if(SHOT)stageShot();}
 function say(t){$('ticker').textContent=t}
 function showBadge(t){badge=t;badgeT=2.2;$('badge').textContent=t;$('badge').style.opacity=1}
+/* KNOCKOUT ELIMINATION (orisinal, kode headline mode eliminasi checkpoint):
+   akhir lap 1 & 2, 3 terbawah TERELIMINASI — asap, menepi, standings ✕,
+   final lap duel 6. Pemain bisa ikut tereliminasi bila di zona bawah. */
+function knockout(n){
+ const alive=racers.filter(r=>!r.out).sort((a,b)=>a.total-b.total);
+ const victims=alive.slice(0,Math.min(n,alive.length-1));
+ for(const v of victims){v.out=true;v.koOrder=++koCount;v.item=null;v.boost=0;v.wing=0;
+  const a=at(v.s,v.lat);burst(a.x,a.y+1.2,a.z,[.32,.32,.36],26,7,8,1.1,.5);
+  burst(a.x,a.y+1,a.z,[1,.45,.1],14,9,7,.8,.4);}
+ const names=victims.map(v=>v.name).join(', ');
+ if(victims.includes(racers[0])){finished=true;state='done';
+  const pos=[...racers].sort((a,b)=>b.total-a.total).indexOf(racers[0])+1;
+  $('center').textContent='☠ OUT';
+  say(`KNOCKED OUT at P${pos}! Eliminated with ${names}. ENTER = next cup track`);
+  showBadge('☠ KNOCKED OUT!');beep(160,.5);return}
+ showBadge('☠ KNOCKOUT! OUT: '+names.toUpperCase());
+ say(`KNOCKOUT CUT! ${names} eliminated — ${aliveN()} karts survive!`);beep(240,.35)}
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
  if(e.key>='1'&&e.key<='8'){trackIdx=+e.key-1;reset()}
  if(e.key.toLowerCase()==='p'){paused=!paused;showBadge(paused?'⏸ PAUSED':'▶ RESUME')}
@@ -668,16 +686,29 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
  if(commentT<=0){commentT=7;say(COMMENTARY[commentIdx++%COMMENTARY.length])}
  const sorted=[...racers].sort((a,b)=>b.total-a.total);
  racers.forEach((r,i)=>{const pos=sorted.indexOf(r)+1;
+  if(r.out){r.speed=damp(r.speed,0,2.4,dt);r.lat=damp(r.lat,(r.lat<0?-1:1)*10.6,1.6,dt);
+   r.s+=r.speed*dt;r.total+=r.speed*dt;r.wheel+=r.speed*dt*2.6;
+   r.roll=damp(r.roll,.10,4,dt);r.wing=damp(r.wing,0,6,dt);
+   if(Math.random()<dt*2.2){const a=at(r.s,r.lat);burst(a.x,a.y+1.1,a.z,[.4,.4,.45],2,2,3,.9,.4)}
+   return}
   if(r.rollT>0){r.rollT-=dt;if(r.rollT<=0&&r.pending){r.item=r.pending;r.pending=null;
     if(i===0){showBadge('ITEM: '+ITEMICON[r.item]+' '+r.item);beep(1180,.14)}}}
   if(r.gold>0){r.gold-=dt;r.boost=Math.max(r.boost,.55)}
   if(r.shrink>0)r.shrink-=dt;
-  if(r.air>0){r.air-=dt;const ap=1-Math.max(r.air,0)/.85;
-   r.airY=Math.sin(easeIO(ap)*Math.PI)*3.4; /* lompatan easing kubik */
+  /* TRI-FORM TRANSFORM: sayap glide terdeploy di udara (semua racer),
+     glide memperpanjang airtime, plateau datar wajar, landing boost */
+  r.wing=damp(r.wing,(r.air>.16&&r.grind<=0)?1:0,r.air>.16?6.5:9,dt);
+  if(i===0&&r.wing>.55&&!r.wingT){r.wingT=1;showBadge('🪽 GLIDE TRANSFORM!');
+   say('Wings deployed — glide transform, steer the landing!');beep(1040,.16)}
+  if(r.air>0){r.air-=dt*(r.wing>.5?.56:1);const ap=1-Math.max(r.air,0)/.85;
+   r.airY=Math.pow(Math.sin(easeIO(ap)*Math.PI),.72)*3.4*(1+.30*r.wing); /* plateau glide datar, bukan parabola kaku */
    if(keys['shift']&&i===0)r.trick=1;
    if(r.trick)r.trickT=Math.min(1,r.trickT+dt/.72);
-   if(r.air<=0){r.airY=0;r.trickT=0;if(r.trick){r.boost=Math.max(r.boost,1.25);r.trick=0;
-     if(i===0){showBadge('🤸 TRICK BOOST!');say('Air trick landed — boost!');beep(990,.16)}}}}
+   if(r.air<=0){const glided=r.wing>.55;r.airY=0;r.trickT=0;r.wingT=0;
+    if(r.trick){r.boost=Math.max(r.boost,1.25);r.trick=0;
+     if(i===0){showBadge('🤸 TRICK BOOST!');say('Air trick landed — boost!');beep(990,.16)}}
+    else if(glided){r.boost=Math.max(r.boost,1.05);
+     if(i===0){showBadge('🪽 GLIDE LANDING BOOST!');beep(920,.14)}}}}
   if(r.spin>0){r.spin-=dt;r.spinAng+=dt*9.5*sstep(clamp(r.spin,0,1));
    r.speed=damp(r.speed,4,3.2,dt)}else r.spinAng=damp(r.spinAng,Math.round(r.spinAng/6.2832)*6.2832,6,dt);
   if(r.shield>0)r.shield-=dt;if(r.boost>0)r.boost-=dt;if(r.star>0)r.star-=dt;
@@ -779,10 +810,10 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
    if(!bestLap||lastLapT<bestLap)bestLap=lastLapT;
    if(r.lap===2){setPhase(r.lat<0?1:2); /* gerbang warp: kiri volcano, kanan neon rain */
     showBadge('🌀 WARP! '+biome.name);say('WARP GATE — lap 2 in '+biome.name+(weather==='rain'?'! Rain: slick, drift charges faster!':'! Ember sunset!'));
-    const a=at(r.s,r.lat);burst(a.x,a.y+2,a.z,biome.accent,42,13,11,1,.42);beep(660,.3)}
+    const a=at(r.s,r.lat);burst(a.x,a.y+2,a.z,biome.accent,42,13,11,1,.42);beep(660,.3);knockout(3)}
    else if(r.lap===3){setPhase(3);
     showBadge('🏁 FINAL LAP — GOLDEN SUMMIT!');say('Home again, transformed: GOLDEN SUMMIT FINAL, fireworks up!');
-    const a=at(r.s,r.lat);for(const c of COLS)burst(a.x,a.y+7,a.z,c,16,12,10,1.2,.36);beep(1180,.35)}
+    const a=at(r.s,r.lat);for(const c of COLS)burst(a.x,a.y+7,a.z,c,16,12,10,1.2,.36);beep(1180,.35);knockout(3)}
    else showBadge('⏱ LAP '+fmt(lastLapT)+' · BEST '+fmt(bestLap));
    $('cup').textContent=`GARUDA CROSS-CUP · ${biome?biome.name:TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;beep(1040,.15)}
   for(const c of coins)if(!c.taken&&near(c,2.4,2.1)){c.taken=true;r.coins++;
@@ -818,13 +849,13 @@ function update(dt){const p=racers[0];if(paused&&!SHOT)return;now+=dt;
   $('center').textContent=`P${pos}`;
   say(`🏆 Finished P${pos} of 12 in ${fmt(raceT)} · +${PTS[pos-1]} cup pts (total ${cupPts[0]}) · best lap ${bestLap?fmt(bestLap):'—'} · ENTER = next cup track`);beep(1320,.3);}
  const pos=[...racers].sort((a,b)=>b.total-a.total).indexOf(p)+1;
- $('pos').innerHTML=`${pos}<span>/12</span>`;$('lap').textContent=`LAP ${p.lap}/3`;
+ $('pos').innerHTML=`${pos}<span>/${aliveN()}</span>`;$('lap').textContent=`LAP ${p.lap}/3`;
  $('time').textContent=fmt(raceT);$('kmh').textContent=Math.round(Math.abs(p.speed)*3.6);
  $('itemName').textContent=p.rollT>0?ITEMICON[ITEMS[Math.floor(now*14)%ITEMS.length]]+' ???':
   p.item?ITEMICON[p.item]+' '+p.item:p.triple>0?'🐚×'+p.triple:'—';
  {const ahead=sorted[pos-2],behind=sorted[pos];
   const gap=v=>v?Math.abs((v.total-p.total)/Math.max(p.speed,18)).toFixed(1)+'s':'—';
-  $('split').innerHTML=`⏱ BEST ${bestLap?fmt(bestLap):'--:--'}<br>▲ GAP ${gap(ahead)} · ▼ ${gap(behind)}${p.shrink>0?'<br>⚡ SHRUNK!':''}${keys['b']?'<br>🪞 REAR VIEW':''}`;}
+  $('split').innerHTML=`⏱ BEST ${bestLap?fmt(bestLap):'--:--'}<br>▲ GAP ${gap(ahead)} · ▼ ${gap(behind)}<br>☠ KO ALIVE ${aliveN()}/12${p.lap<3?' · CUT P'+(aliveN()-2)+'+':''}${p.shrink>0?'<br>⚡ SHRUNK!':''}${keys['b']?'<br>🪞 REAR VIEW':''}`;}
  $('coins').textContent='🪙 '+p.coins;
  $('cam').textContent=['📷 CHASE','📷 HERO','📷 COCKPIT','📷 TV'][camMode];
  $('boostfill').style.width=`${Math.round((p.boost>0?1:p.drift)*100)}%`;
@@ -835,9 +866,12 @@ function fmt(t){const m=Math.floor(t/60),s=t-m*60;return`${m}:${s.toFixed(2).pad
 function drawStand(){const sorted=[...racers].sort((a,b)=>b.total-a.total);
  const rgb=c=>`rgb(${c.map(v=>Math.round(v*255)).join(',')})`;
  let rows=sorted.slice(0,5).map((r,i)=>
-  `<div class="${r===racers[0]?'me':''}">${i+1} <span class="dot" style="background:${rgb(r.col)}"></span>${r.name}</div>`);
+  `<div class="${r===racers[0]?'me':''}${r.out?' out':''}">${i+1} <span class="dot" style="background:${rgb(r.col)}"></span>${r.name}${r.out?' ✕':''}</div>`);
  const myPos=sorted.indexOf(racers[0])+1;
  if(myPos>5)rows.push(`<div class="me">${myPos} <span class="dot" style="background:${rgb(racers[0].col)}"></span>YOU</div>`);
+ const outs=racers.filter(r=>r.out).sort((a,b)=>a.koOrder-b.koOrder);
+ if(outs.length)rows.push(`<div class="out">☠ OUT: ${outs.map(r=>r.name).join(', ')}</div>`);
+ else if(racers[0].lap<3&&myPos>aliveN()-3)rows.push('<div class="danger">⚠ KNOCKOUT ZONE!</div>');
  $('stand').innerHTML=rows.join('');}
 function drawMap(){const c=$('map'),x=c.getContext('2d');x.clearRect(0,0,190,150);
  x.fillStyle='rgba(10,60,34,.55)';x.fillRect(0,0,190,150);
@@ -848,7 +882,7 @@ function drawMap(){const c=$('map'),x=c.getContext('2d');x.clearRect(0,0,190,150
   x.strokeStyle=secCol[k];x.lineWidth=6;x.stroke();}
  const st=at(0,0);x.fillStyle='#ff3b30';x.strokeStyle='#fff';x.lineWidth=2;
  x.beginPath();x.arc(95+st.x*.52,75+st.z*.42,5,0,7);x.fill();x.stroke();
- racers.forEach((r,i)=>{const a=at(r.s,r.lat);x.fillStyle=i?'#9be7ff':'#ffd83d';
+ racers.forEach((r,i)=>{const a=at(r.s,r.lat);x.fillStyle=r.out?'#777':i?'#9be7ff':'#ffd83d';
   x.strokeStyle='#123';x.lineWidth=2;x.beginPath();x.arc(95+a.x*.52,75+a.z*.42,i?4:6.5,0,7);x.fill();x.stroke();});
  x.fillStyle='#fff';x.font='bold 11px Arial';x.fillText('GARUDA BAY',58,144);}
 /* ---- dunia rapat: tekstur, properti tepi track, langit hidup ---- */
@@ -1495,6 +1529,19 @@ function drawKart(r){const a=at(r.s,r.lat);
   /* die-cast stunt: spoiler oranye + sirip api orisinal di Kenney kart */
   box(F,0,1.48,-1.78,1.45,.13,.42,[.92,.32,.02],8,0,0,-.14);
   for(const sd of[-1,1])box(F,sd*.58,1.22,-1.74,.13,.44,.36,[.05,.34,.96],9);
+  /* TRI-FORM GLIDE WINGS: sayap swept membulat terdeploy luwes (easeOut),
+     leading edge oranye, tip biru, stripe putih, tail fin + propeller */
+  if(r.wing>.03){const w=easeOut(r.wing);
+   for(const sd of[-1,1]){
+    box(F,sd*(.75+1.45*w),1.02+.30*w,-.55-.35*w,2.95*w,.10,1.02,shade(C,1.12),9,sd*.40,sd*.17*w);
+    box(F,sd*(.75+1.45*w),1.09+.30*w,-.10-.35*w,2.95*w,.07,.20,[1,.48,.05],8,sd*.40,sd*.17*w);
+    box(F,sd*(2.05+1.45*w),1.24+.42*w,-1.28-.35*w,1.05*w,.09,.72,[.05,.34,.96],9,sd*.52,sd*.24*w);
+    box(F,sd*(1.35+1.45*w),1.10+.30*w,-.72-.35*w,1.5*w,.06,.30,[.97,.97,.97],8,sd*.40,sd*.17*w);}
+   box(F,0,1.55+.35*w,-2.05,.10,.95*w,.85,[1,.48,.05],9,0,0,-.18);
+   box(F,0,1.28+.22*w,-2.10,1.9*w,.08,.55,shade(C,1.1),9);
+   cyl(F,0,.95,-2.52,.17,.30,[.16,.17,.24],16,14,'z');
+   for(let bl=0;bl<3;bl++)box(F,0,.95,-2.68,.16,1.85*w,.06,[.22,.24,.32],16,0,now*26+bl*2.094);
+   sph(F,0,.95,-2.72,.19,[1,.82,.12],16);}
   /* syal berkibar di leher driver GLB */
   cyl(F,0,2.28,-.28,.42,.24,[1,.82,.12],14,14,'y',.48);
   for(let i=0;i<8;i++){const ph=now*6.2-i*.85+r.bob*.7;
@@ -1682,25 +1729,34 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
  if(SHOT===1){setPhase(1);camMode=1;P.s=36;P.total=P.s+trackLen;P.lat=-2;P.speed=27;P.item='SHELL';P.coins=7;P.lap=2;
   racers.forEach((r,i)=>{if(i)place(r,i===1?24:i===2?34:-9-i*5.2,[0,-4.2,3.6,-5,5,-2.5,2.5,-5.2,5.2,-3,3][i],26)});
   P.pending='TRIPLE';P.rollT=.8;P.triple=2;P.steerVis=.38;P.yawVis=-.09;P.roll=-.16;P.latVel=3.4;P.headYaw=.18;cupPts[0]=27;bestLap=64.32;
-  say('WARPED to VOLCANO SUNSET — item roulette, triple shells orbiting!');
-  showBadge('🌀 WARP! VOLCANO SUNSET · 🎰 ROULETTE');}
- if(SHOT===2){setPhase(2);camMode=1;P.s=trackLen*.47;P.total=P.s+trackLen;P.lat=8.7;P.grind=9;P.airY=1.55;P.speed=34;P.drift=.92;
+  [9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
+  say('KNOCKOUT CUT — Intan, Yoga, Maya eliminated! Warped to VOLCANO SUNSET!');
+  showBadge('☠ KNOCKOUT! 9 SURVIVE · 🌀 VOLCANO');}
+ if(SHOT===2){setPhase(2);camMode=1;P.s=trackLen*.47;P.total=P.s+trackLen;P.lat=-.6;P.speed=34;P.drift=.35;
   P.boost=.25;P.item='MUSHROOM';P.coins=12;P.lap=2;
-  racers.forEach((r,i)=>{if(i)place(r,i===1?9:i<=4?13+i*4:-4-i*3.8,i===1?1.6:(i%3-1)*4,29)});
-  pads[0].s=P.s+16;pads[0].lat=1.5;slipOn=true;P.air=.62;P.airY=1.55;P.trick=0;P.trickT=0;P.steerVis=-.45;P.yawVis=.10;P.roll=-.30;P.latVel=-6.5;P.headYaw=-.34;P.gold=5;ramps[0].s=P.s-7;ramps[0].lat=1.5;bestLap=64.32;
-  say('NEON LAGOON RAIN — rail grind sparks, slick drift, GOLD boost!');
-  showBadge('🛤 RAIL GRIND + 🌧 NEON RAIN + 🌟 GOLD');}
+  racers.forEach((r,i)=>{if(i)place(r,i<=4?24+i*5:-6-i*3.6,(i%3-1)*4.2,29)});
+  [9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
+  pads[0].s=P.s+18;pads[0].lat=1.5;slipOn=true;
+  /* POSE TERBANG WAJAR: glide datar level, sayap penuh, pitch hidung turun
+     tipis, roll/yaw/steer kecil — nol miring aneh (minus jroot ditutup) */
+  P.air=.48;P.airY=2.35;P.wing=1;P.wingT=1;P.trick=0;P.trickT=0;P.grind=0;
+  P.steerVis=-.10;P.yawVis=.02;P.roll=-.05;P.pitch=.05;P.latVel=-1.2;P.headYaw=-.08;
+  P.gold=5;ramps[0].s=P.s-9;ramps[0].lat=-.6;bestLap=64.32;
+  say('GLIDE TRANSFORM over NEON LAGOON RAIN — wings out, level flight!');
+  showBadge('🪽 GLIDE TRANSFORM + 🌧 NEON RAIN');}
  if(SHOT===3){setPhase(3);camMode=1;P.s=trackLen*.63;P.total=P.s+trackLen;P.lat=-1;P.speed=29;P.shield=6;
   P.item='SHIELD';P.coins=15;P.lap=3;P.steerVis=-.30;P.yawVis=.07;P.roll=.12;
   racers.forEach((r,i)=>{if(i)place(r,i<=3?18+i*6:-4-i*3.6,(i%3-1)*4.4,27)});
   shells.push({s:P.s+5,lat:-4.6,speed:40,owner:racers[3],spin:1});P.triple=3;
   bananas.push({s:P.s-4.5,lat:5.0});puddles[0].s=P.s-8;puddles[0].lat=-3.2;bombs.push({s:P.s+12,lat:5.6,t:9,owner:racers[2]});bestLap=63.87;
-  say('GOLDEN SUMMIT FINAL — transformed home track, fireworks, bomb ahead!');
-  showBadge('🏁 GOLDEN FINAL · 🐚🐚🐚 TRIPLE + 💣');}
+  [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
+  say('GOLDEN SUMMIT FINAL — knockout duel, only 6 survive, fireworks!');
+  showBadge('🏁 GOLDEN FINAL · ☠ 6 SURVIVE');}
  if(SHOT===4){camMode=1;P.s=trackLen*.80;P.total=P.s+trackLen*2;P.lat=0;P.speed=36;
   P.boost=1.2;P.star=2;P.item='STAR';P.coins=18;P.lap=3;P.steerVis=.22;P.yawVis=-.05;P.roll=-.09;
   racers.forEach((r,i)=>{if(i)place(r,-6-i*4.5,(i%3-1)*4.2,28)});
   racers[3].shrink=4;racers[4].shrink=4;bestLap=62.54;cupPts[0]=42;
+  [6,7,8,9,10,11].forEach((ri,k)=>{const r=racers[ri];r.out=true;r.koOrder=k+1;r.lat=k%2?10.6:-10.6;r.speed=0});
   say('LIGHTNING shrunk the rivals — STAR POWER, P1, final lap, cup on the line!');
   showBadge('⚡ LIGHTNING + ⭐ STAR · 📷 HERO');}
  coins.forEach(c=>{const d=((c.s-P.s)%trackLen+trackLen)%trackLen;
@@ -1717,11 +1773,11 @@ function stageShot(){state='race';raceT=72+SHOT*17;commentT=99;
  puddles.forEach((pu,i)=>{if(i&&Math.abs(((pu.s-P.s)%trackLen+trackLen*1.5)%trackLen-trackLen/2)<34)pu.s+=70});
  racers.forEach((r,i)=>{r.lap=clamp(Math.floor(Math.max(0,r.total)/trackLen)+1,1,3);if(i){r.steerVis=Math.sin(i*2.3)*.55;r.yawVis=-r.steerVis*.18;r.roll=-r.steerVis*.26;r.latVel=r.steerVis*5}});P.lap=[2,2,3,3][SHOT-1];
  const pos=[...racers].sort((a,b)=>b.total-a.total).indexOf(P)+1;
- $('pos').innerHTML=`${pos}<span>/12</span>`;$('lap').textContent=`LAP ${P.lap}/3`;
+ $('pos').innerHTML=`${pos}<span>/${aliveN()}</span>`;$('lap').textContent=`LAP ${P.lap}/3`;
  $('time').textContent=fmt(raceT);$('kmh').textContent=Math.round(P.speed*3.6);
  $('itemName').textContent=P.rollT>0?'🎰 ???':P.item?ITEMICON[P.item]+' '+P.item:P.triple>0?'🐚×'+P.triple:'—';
  $('coins').textContent='🪙 '+P.coins;$('cam').textContent=['📷 CHASE','📷 HERO','📷 COCKPIT','📷 TV'][camMode];
- $('split').innerHTML=`⏱ BEST ${bestLap?fmt(bestLap):'--:--'}<br>▲ GAP 0.8s · ▼ 1.4s`;
+ $('split').innerHTML=`⏱ BEST ${bestLap?fmt(bestLap):'--:--'}<br>▲ GAP 0.8s · ▼ 1.4s<br>☠ KO ALIVE ${aliveN()}/12`;
  $('cup').textContent=`GARUDA CROSS-CUP · ${biome?biome.name:TRACKS[trackIdx].name.toUpperCase()} · TRACK ${trackIdx+1}/8 · PTS ${cupPts[0]}`;
  $('boostfill').style.width=`${Math.round((P.boost>0?1:P.drift)*100)}%`;
  $('driftlabel').textContent=P.shield>0?'🛡 SHIELD ACTIVE':P.boost>0?'🚀 BOOST!':'DRIFT BOOST';
